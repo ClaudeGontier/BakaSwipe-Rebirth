@@ -7,6 +7,10 @@ license.workspace = true
 repository.workspace = true
 rust-version.workspace = true
 
+[lib]
+name = "bakaswipe_app"
+path = "src/lib.rs"
+
 [[bin]]
 name = "bakaswipe"
 path = "src/main.rs"

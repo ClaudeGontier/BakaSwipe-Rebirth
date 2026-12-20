@@ -8,13 +8,15 @@ Catalogue généré (graine fixe), liste utilisateur en mémoire, affiches gén�
 """
 import io
 import json
+import os
 import random
 import sys
 import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
-BASE = f"http://127.0.0.1:{PORT}"
+# URL vue par l'app (émulateur Android : http://10.0.2.2:8765)
+BASE = os.environ.get("FAKEMAL_PUBLIC", f"http://127.0.0.1:{PORT}")
 rnd = random.Random(42)
 
 SYL = ["ka", "shi", "ro", "mi", "na", "to", "ra", "ki", "yu", "ze", "no", "ha", "su", "ri", "ko", "me", "da", "sen"]
@@ -116,6 +118,13 @@ class H(BaseHTTPRequestHandler):
         if p.startswith("/img/"):
             img = poster(int(p[5:].split(".")[0]), q.get("s") == "m")
             return self.send(200, img, "image/jpeg") if img else self.send(404, b"", "text/plain")
+        if p == "/v1/oauth2/authorize":
+            # Connexion acceptée d'office : redirection vers l'app
+            self.send_response(302)
+            self.send_header("Location", f"{q.get('redirect_uri', 'bakaswipe://oauth')}?code=fake&state={q.get('state', '')}")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
         if p == "/v2/users/@me":
             return self.send(200, {"id": 1, "name": "Testeur"})
         if p == "/v2/users/@me/animelist":
@@ -155,4 +164,4 @@ class H(BaseHTTPRequestHandler):
 
 if __name__ == "__main__":
     print(f"fakemal sur {BASE}", flush=True)
-    ThreadingHTTPServer(("127.0.0.1", PORT), H).serve_forever()
+    ThreadingHTTPServer((os.environ.get("FAKEMAL_BIND", "127.0.0.1"), PORT), H).serve_forever()

@@ -107,7 +107,8 @@ export component SwipeScreen inherits Rectangle {
                 }
             }
             Button {
-                text: "↶ Annuler";
+                text: "Annuler";
+                icon: @image-url("icons/undo.svg");
                 kind: 2;
                 enabled: AppState.can-undo;
                 clicked => { AppState.undo(); }
@@ -160,7 +161,7 @@ export component SwipeScreen inherits Rectangle {
             padding-bottom: 14px;
             alignment: space-around;
             RoundAction {
-                symbol: "✕";
+                icon: @image-url("icons/close.svg");
                 color: Theme.red;
                 size: 60px;
                 label: "Pas vu";
@@ -168,7 +169,7 @@ export component SwipeScreen inherits Rectangle {
                 clicked => { AppState.request-swipe(0); }
             }
             RoundAction {
-                symbol: "↑";
+                icon: @image-url("icons/up.svg");
                 color: Theme.star;
                 size: 50px;
                 label: "Statut";
@@ -176,7 +177,7 @@ export component SwipeScreen inherits Rectangle {
                 clicked => { AppState.request-swipe(2); }
             }
             RoundAction {
-                symbol: "✓";
+                icon: @image-url("icons/check.svg");
                 color: Theme.green;
                 size: 60px;
                 label: "Vu";
@@ -301,7 +302,7 @@ export component ListScreen inherits Rectangle {
                 edited => { AppState.list-changed(); }
             }
             Button {
-                text: "↻";
+                icon: @image-url("icons/refresh.svg");
                 kind: 2;
                 font-size: 20px;
                 width: 52px;

@@ -4,26 +4,39 @@ import { Theme } from "theme.slint";
 // kind : 0 plein (cyan), 1 contour, 2 texte
 export component Button inherits Rectangle {
     in property <string> text;
+    in property <image> icon;
     in property <int> kind: 0;
     in property <bool> enabled: true;
     in property <color> accent: Theme.cyan;
     in property <length> font-size: Theme.font-body;
     callback clicked;
+    property <color> fg: !enabled ? Theme.text-faint.with-alpha(0.6) : kind == 0 ? Theme.on-primary : accent;
+    property <bool> has-icon: root.icon.width > 0;
     min-height: 44px;
-    min-width: label.preferred-width + 32px;
+    min-width: row.preferred-width + 32px;
     border-radius: self.height / 2;
     background: kind == 0 ? (enabled ? (ta.pressed ? accent.darker(15%) : accent) : Theme.surface-highest)
         : (ta.pressed && enabled ? accent.with-alpha(0.16) : ta.has-hover && enabled ? accent.with-alpha(0.08) : transparent);
     border-width: kind == 1 ? 1px : 0px;
     border-color: enabled ? Theme.outline : Theme.outline-variant;
     animate background { duration: 120ms; }
-    label := Text {
-        text: root.text;
-        font-size: root.font-size;
-        font-weight: 700;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-        color: !enabled ? Theme.text-faint.with-alpha(0.6) : kind == 0 ? Theme.on-primary : accent;
+    row := HorizontalLayout {
+        alignment: center;
+        spacing: root.has-icon && root.text != "" ? 6px : 0px;
+        if root.has-icon: Image {
+            source: root.icon;
+            colorize: root.fg;
+            width: root.font-size * 1.25;
+            height: root.font-size * 1.25;
+            y: (parent.height - self.height) / 2;
+        }
+        if root.text != "": Text {
+            text: root.text;
+            font-size: root.font-size;
+            font-weight: 700;
+            vertical-alignment: center;
+            color: root.fg;
+        }
     }
     ta := TouchArea {
         enabled: root.enabled;
@@ -115,7 +128,8 @@ export component SwitchRow inherits HorizontalLayout {
 export component IntSlider inherits Rectangle {
     in property <int> minimum: 0;
     in property <int> maximum: 100;
-    in-out property <int> value;
+    // Pas d'affectation interne : le parent met à jour sa donnée dans changed(), la liaison suit
+    in property <int> value;
     in property <bool> enabled: true;
     callback changed(int);
     height: 36px;
@@ -127,6 +141,7 @@ export component IntSlider inherits Rectangle {
         background: Theme.surface-variant;
     }
     Rectangle {
+        x: 0;
         y: track.y;
         height: 4px;
         width: root.ratio * root.width;
@@ -147,8 +162,8 @@ export component IntSlider inherits Rectangle {
         enabled: root.enabled;
         mouse-cursor: pointer;
         function set-from(x: length) {
-            root.value = clamp(round(root.minimum + (x / root.width) * (root.maximum - root.minimum)), root.minimum, root.maximum);
-            root.changed(root.value);
+            let v = clamp(round(root.minimum + (x / root.width) * (root.maximum - root.minimum)), root.minimum, root.maximum);
+            if v != root.value { root.changed(v); }
         }
         pointer-event(e) => {
             if e.kind == PointerEventKind.down && e.button == PointerEventButton.left {
@@ -292,7 +307,7 @@ export component LinearProgress inherits Rectangle {
 
 // Rond d'action sous la carte (✕ ↑ ✓)
 export component RoundAction inherits VerticalLayout {
-    in property <string> symbol;
+    in property <image> icon;
     in property <color> color;
     in property <length> size: 60px;
     in property <string> label;
@@ -310,11 +325,11 @@ export component RoundAction inherits VerticalLayout {
             border-width: 2px;
             border-color: root.color.with-alpha(root.enabled ? 0.6 : 0.2);
             opacity: root.enabled ? 1 : 0.45;
-            Text {
-                text: root.symbol;
-                color: root.color;
-                font-size: root.size / 2.4;
-                font-weight: 900;
+            Image {
+                source: root.icon;
+                colorize: root.color;
+                width: root.size * 0.46;
+                height: root.size * 0.46;
             }
             ta := TouchArea {
                 enabled: root.enabled;

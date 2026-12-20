@@ -76,10 +76,10 @@ export component StatusDialog inherits Dialog {
     title: AppState.dialog-title;
     dismiss => { AppState.cancel-dialog(); }
     for opt[i] in [
-        { s: 1, label: "▶  En cours", sub: "Watching" },
-        { s: 2, label: "＋  À voir plus tard", sub: "Plan to Watch" },
-        { s: 3, label: "⏸  En pause", sub: "On-Hold" },
-        { s: 4, label: "✕  Abandonné", sub: "Dropped" },
+        { s: 1, icon: @image-url("icons/play.svg"), label: "En cours", sub: "Watching" },
+        { s: 2, icon: @image-url("icons/plus.svg"), label: "À voir plus tard", sub: "Plan to Watch" },
+        { s: 3, icon: @image-url("icons/pause.svg"), label: "En pause", sub: "On-Hold" },
+        { s: 4, icon: @image-url("icons/close.svg"), label: "Abandonné", sub: "Dropped" },
     ]: Rectangle {
         height: 52px;
         border-radius: 14px;
@@ -87,8 +87,16 @@ export component StatusDialog inherits Dialog {
         border-color: Theme.outline;
         background: ta.pressed ? Theme.cyan.with-alpha(0.16) : ta.has-hover ? Theme.cyan.with-alpha(0.08) : transparent;
         HorizontalLayout {
-            padding-left: 18px;
+            padding-left: 16px;
             padding-right: 18px;
+            spacing: 12px;
+            Image {
+                source: opt.icon;
+                colorize: Theme.cyan;
+                width: 20px;
+                height: 20px;
+                y: (parent.height - self.height) / 2;
+            }
             Text {
                 text: opt.label;
                 color: Theme.cyan;

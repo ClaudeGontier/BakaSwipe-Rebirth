@@ -494,6 +494,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "bakaswipe-android"
+version = "2.0.0"
+dependencies = [
+ "bakaswipe",
+ "jni 0.22.5",
+ "slint",
+]
+
+[[package]]
 name = "bakaswipe-core"
 version = "2.0.0"
 dependencies = [

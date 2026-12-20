@@ -120,10 +120,14 @@ impl App {
             if id.trim().is_empty() { BUILTIN_CLIENT_ID.to_owned() } else { id }
         });
         let mut api = MalApi::new(cfg.clone(), client_id);
-        if let Ok(b) = std::env::var("BAKASWIPE_API_BASE") {
+        // Tests (tools/fakemal.py) : à l'exécution, ou figé au build pour Android
+        if let Some(b) = std::env::var("BAKASWIPE_API_BASE").ok().or(option_env!("BAKASWIPE_API_BASE").map(Into::into))
+        {
             api.api_base = b;
         }
-        if let Ok(b) = std::env::var("BAKASWIPE_OAUTH_BASE") {
+        if let Some(b) =
+            std::env::var("BAKASWIPE_OAUTH_BASE").ok().or(option_env!("BAKASWIPE_OAUTH_BASE").map(Into::into))
+        {
             api.oauth_base = b;
         }
 

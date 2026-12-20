@@ -34,7 +34,7 @@ fn socket_path() -> PathBuf {
     }
 }
 
-impl bakaswipe::Platform for Desktop {
+impl bakaswipe_app::Platform for Desktop {
     fn config_path(&self) -> PathBuf {
         self.config.join("config.json")
     }
@@ -93,7 +93,7 @@ fn main() {
         data: xdg("XDG_DATA_HOME", ".local/share").join("bakaswipe"),
         redirects: Mutex::new(rx),
     };
-    let r = bakaswipe::run(Box::new(platform));
+    let r = bakaswipe_app::run(Box::new(platform));
     let _ = std::fs::remove_file(&sock);
     if let Err(e) = r {
         eprintln!("BakaSwipe : {e}");
