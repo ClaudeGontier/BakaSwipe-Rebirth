@@ -271,11 +271,22 @@ fn delete_missing_404_ignored() {
 
 #[test]
 fn update_status_form() {
-    let s = FakeServer::scripted(vec![resp(200, "{}")]);
+    let s = FakeServer::scripted(vec![resp(200, r#"{"status":"completed","score":8,"num_episodes_watched":12}"#)]);
     api(&s, MemTokens::new("AT1", "RT1")).update_status(42, MalStatus::Completed, Some(8), Some(12)).unwrap();
     let r = &s.requests()[0];
-    assert_eq!(r.method, "PATCH");
+    assert_eq!(r.method, "PUT");
     assert_eq!(r.body, "status=completed&score=8&num_watched_episodes=12");
+}
+
+#[test]
+fn update_status_not_applied() {
+    // MAL ignoring the body stores a default entry: it must be reported, not silently accepted.
+    let s = FakeServer::scripted(vec![resp(200, r#"{"status":"watching","score":0}"#)]);
+    let e = api(&s, MemTokens::new("AT1", "RT1")).update_status(42, MalStatus::Completed, Some(8), None).unwrap_err();
+    assert_eq!(e, MalError::NotApplied("stored: watching, score 0".into()));
+    // Status only (no score sent): the stored score doesn't matter.
+    let s = FakeServer::scripted(vec![resp(200, r#"{"status":"on_hold","score":7}"#)]);
+    api(&s, MemTokens::new("AT1", "RT1")).update_status(42, MalStatus::OnHold, None, None).unwrap();
 }
 
 #[test]

@@ -14,7 +14,7 @@ export struct CardData {
     studios: string,
 }
 
-// Card visual (poster + gradient + info). Tap => expanded synopsis.
+// Card visual (poster + gradient + info). Synopsis and studio only shown after a tap.
 export component AnimeCard inherits Rectangle {
     in property <CardData> data;
     in-out property <bool> expanded;
@@ -79,14 +79,13 @@ export component AnimeCard inherits Rectangle {
             font-weight: 600;
             overflow: elide;
         }
-        if root.data.synopsis != "": Text {
+        if root.expanded && root.data.synopsis != "": Text {
             text: root.data.synopsis;
             color: #D5DBF5;
             font-size: 14px;
             wrap: word-wrap;
             overflow: elide;
-            max-height: root.expanded ? min(14 * 19px, root.height * 0.55) : 3 * 19px;
-            animate max-height { duration: 180ms; easing: ease-out; }
+            max-height: min(14 * 19px, root.height * 0.55);
         }
         if root.expanded && root.data.studios != "": Text {
             text: "Studio: " + root.data.studios;

@@ -1,5 +1,16 @@
 # Changelog
 
+## v2.0.2
+
+### Fixes
+- **Watched swipe saved as Watching without a score**: list updates now use `PUT`, as in MAL's documentation,
+  and the status/score MAL actually stored is checked: if MAL didn't apply the change, the card comes back
+  and an error is shown instead of failing silently.
+
+### Changes
+- **Cards show only the title and basic info** (season, format, episodes, genres); tap a card to see the synopsis
+  and the studio.
+
 ## v2.0.1
 
 ### Changes

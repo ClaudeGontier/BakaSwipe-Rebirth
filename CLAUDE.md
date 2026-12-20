@@ -25,7 +25,7 @@ The user speaks French, direct and concise style: **reply to them in French**, n
   "Keep it simple" philosophy, few dependencies. Choice: Rust + Slint (Compose Desktop, GTK, Makepad ruled out).
 
 ## What's implemented
-- Animated swipe + ✕ / ↑ / ✓ buttons, ↶ button to undo the last swipe, tap card = expanded synopsis. PC keyboard: ← → ↑, Ctrl+Z, Esc.
+- Animated swipe + ✕ / ↑ / ✓ buttons, ↶ button to undo the last swipe. Card shows title + pills + genres only; tap = synopsis + studio. PC keyboard: ← → ↑, Ctrl+Z, Esc.
 - Completed: score 1–10 (or no score), `num_watched_episodes` = episode count if known.
 - "Not watched": MAL has no such status → stored **locally** (`skipped.json`, array of MAL nodes without synopsis, written on a dedicated thread). No DELETE on swipe; from the Lists, "Not watched (remove from MAL)" does a DELETE (404 ignored) and adds to Not watched.
 - Tabs: Swipe / Lists (one tab per status + Not watched, search, sort recent/score/title/year, edit status+score or remove) / Stats / Settings (mode, years, formats, English titles, NSFW, sign out, clear Not watched).
@@ -38,7 +38,7 @@ The user speaks French, direct and concise style: **reply to them in French**, n
 - Filling: up to 10 batches, at most 5 anime per batch, target 12 cards, refill below 6.
 
 ## Architecture (Cargo workspace)
-- `crates/core` (lib `bakaswipe_core`, no UI): `mal.rs` (ureq 3 + rustls/aws-lc, OAuth PKCE **plain** — MAL's only mode, refresh on 401 serialized by a Mutex, refresh rejected with 4xx → `MalError::AuthExpired` = only cause of logout, backoff retries on network/429/5xx except token POST), `deck.rs`, `config.rs` (`config.json` 0600, atomic write, `ConfigStore` = `TokenStore`), `skipped.rs`, `legacy.rs` (reads v1 SharedPreferences), `model.rs`, `rng.rs` (`/dev/urandom`). No serde derive, no async.
+- `crates/core` (lib `bakaswipe_core`, no UI): `mal.rs` (ureq 3 + rustls/aws-lc, OAuth PKCE **plain** — MAL's only mode, refresh on 401 serialized by a Mutex, refresh rejected with 4xx → `MalError::AuthExpired` = only cause of logout, backoff retries on network/429/5xx except token POST; list updates = **PUT** + form body like MAL's docs (with PATCH, v2.0.0–2.0.1 swipes ended up as "watching, no score" on real MAL; PUT fix from v2.0.2, to be confirmed by the user), and the stored status/score in the response is checked → `MalError::NotApplied`), `deck.rs`, `config.rs` (`config.json` 0600, atomic write, `ConfigStore` = `TokenStore`), `skipped.rs`, `legacy.rs` (reads v1 SharedPreferences), `model.rs`, `rng.rs` (`/dev/urandom`). No serde derive, no async.
 - `crates/app` (package `bakaswipe`, lib `bakaswipe_app` + Linux bin `bakaswipe`):
   - `ui/*.slint`: theme, custom widgets (no styled std-widgets except ScrollView/ListView), cards, screens, dialogs. Shared state = global `AppState` (`ui/state.slint`).
   - `src/app.rs`: controller on the UI thread (`thread_local` APP), network on threads (`bg`), results via `slint::invoke_from_event_loop`; MAL writes on a single thread (ordering guaranteed); `session`/`fill_gen` counters to ignore stale responses. New card instance = new `top-cards` model.

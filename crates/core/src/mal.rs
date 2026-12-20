@@ -4,7 +4,7 @@
 //! - Refresh rejected by MAL (4xx) => [`MalError::AuthExpired`]: the only cause of logout.
 //!   A network error or a 5xx during the refresh does not log out.
 //! - 429 / 5xx / network errors => retries with exponential backoff (Retry-After honored).
-//!   Writes to my_list_status (PATCH with absolute values, DELETE) are idempotent, hence
+//!   Writes to my_list_status (PUT with absolute values, DELETE) are idempotent, hence
 //!   retryable; POSTs to the token endpoint are not.
 
 use crate::model::{Anime, ListEntry, MalStatus};
@@ -33,6 +33,8 @@ pub enum MalError {
     Parse(String),
     /// Local error (invalid OAuth state…).
     Local(String),
+    /// MAL answered 2xx but stored something else than what was sent.
+    NotApplied(String),
 }
 
 impl fmt::Display for MalError {
@@ -43,6 +45,7 @@ impl fmt::Display for MalError {
             MalError::Network(e) => write!(f, "Can't reach MAL ({e}), try again"),
             MalError::Parse(e) => write!(f, "Unreadable MAL response: {e}"),
             MalError::Local(e) => f.write_str(e),
+            MalError::NotApplied(e) => write!(f, "MAL didn't apply the change ({e})"),
         }
     }
 }
@@ -337,15 +340,24 @@ impl MalApi {
 
     pub fn update_status(&self, id: u32, status: MalStatus, score: Option<u8>, watched: Option<u32>) -> Result<()> {
         let url = format!("{}/anime/{id}/my_list_status", self.api_base);
-        let (score, watched) = (score.map(|s| s.to_string()), watched.map(|w| w.to_string()));
+        let (score_txt, watched_txt) = (score.map(|s| s.to_string()), watched.map(|w| w.to_string()));
         let mut form = vec![("status", status.api())];
-        if let Some(s) = &score {
+        if let Some(s) = &score_txt {
             form.push(("score", s));
         }
-        if let Some(w) = &watched {
+        if let Some(w) = &watched_txt {
             form.push(("num_watched_episodes", w));
         }
-        self.call(&|auth| self.agent.patch(&url).header("Authorization", auth).send_form(form.iter().copied()))?;
+        // PUT + form body, as in MAL's own documentation.
+        let txt =
+            self.call(&|auth| self.agent.put(&url).header("Authorization", auth).send_form(form.iter().copied()))?;
+        // MAL answers with the stored list status: check that the update was really applied.
+        let v: Value = serde_json::from_str(&txt).map_err(|e| MalError::Parse(e.to_string()))?;
+        let got_status = v.get("status").and_then(Value::as_str).unwrap_or_default();
+        let got_score = v.get("score").and_then(Value::as_u64).unwrap_or(0);
+        if got_status != status.api() || score.is_some_and(|s| u64::from(s) != got_score) {
+            return Err(MalError::NotApplied(format!("stored: {got_status}, score {got_score}")));
+        }
         Ok(())
     }
 

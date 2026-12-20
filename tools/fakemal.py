@@ -141,15 +141,18 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, {"data": [{"node": node(a)} for a in src[:lim]], "paging": {}})
         self.send(404, {"error": "not_found"})
 
-    def do_PATCH(self):
+    def do_PUT(self):
         aid = int(self.path.split("/")[3])
         f = self.form()
-        s = LIST.setdefault(aid, {"status": "", "score": 0, "num_episodes_watched": 0})
+        # Like MAL: a new entry without a status defaults to "watching"
+        s = LIST.setdefault(aid, {"status": "watching", "score": 0, "num_episodes_watched": 0})
         s["status"] = f.get("status", s["status"])
         s["score"] = int(f.get("score", s["score"]))
         s["num_episodes_watched"] = int(f.get("num_watched_episodes", s["num_episodes_watched"]))
         s["updated_at"] = "2026-12-31T00:00:00+00:00"
         self.send(200, s)
+
+    do_PATCH = do_PUT
 
     def do_DELETE(self):
         aid = int(self.path.split("/")[3])
