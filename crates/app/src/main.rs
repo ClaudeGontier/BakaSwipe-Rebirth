@@ -1,7 +1,7 @@
-//! BakaSwipe pour Linux (Wayland natif).
+//! BakaSwipe for Linux (native Wayland).
 //!
-//! Instance unique : la première écoute sur `$XDG_RUNTIME_DIR/bakaswipe.sock` ; le navigateur relance
-//! `bakaswipe bakaswipe://oauth?...` (x-scheme-handler), cette 2ᵉ instance transmet l'URL et quitte.
+//! Single instance: the first one listens on `$XDG_RUNTIME_DIR/bakaswipe.sock`; the browser launches
+//! `bakaswipe bakaswipe://oauth?...` (x-scheme-handler), and that 2nd instance forwards the URL and exits.
 
 use std::io::{Read, Write};
 use std::os::unix::fs::MetadataExt;
@@ -42,7 +42,7 @@ impl bakaswipe_app::Platform for Desktop {
         self.data.join("skipped.json")
     }
     fn open_url(&self, url: &str) -> Result<(), String> {
-        let mut child = Command::new("xdg-open").arg(url).spawn().map_err(|e| format!("xdg-open : {e}"))?;
+        let mut child = Command::new("xdg-open").arg(url).spawn().map_err(|e| format!("xdg-open: {e}"))?;
         std::thread::spawn(move || child.wait());
         Ok(())
     }
@@ -62,14 +62,14 @@ fn main() {
     }
     let sock = socket_path();
 
-    // Une instance tourne déjà : on lui passe l'URL.
+    // An instance is already running: hand it the URL.
     if let Ok(mut s) = UnixStream::connect(&sock) {
         let _ = s.write_all(arg.as_deref().unwrap_or("").as_bytes());
         return;
     }
 
     let (tx, rx) = channel();
-    let _ = std::fs::remove_file(&sock); // socket orphelin d'une instance plantée
+    let _ = std::fs::remove_file(&sock); // stale socket from a crashed instance
     match UnixListener::bind(&sock) {
         Ok(listener) => {
             let tx = tx.clone();
@@ -82,7 +82,7 @@ fn main() {
                 }
             });
         }
-        Err(e) => eprintln!("instance unique désactivée ({}): {e}", sock.display()),
+        Err(e) => eprintln!("single instance disabled ({}): {e}", sock.display()),
     }
     if let Some(url) = arg {
         let _ = tx.send(url);
@@ -96,7 +96,7 @@ fn main() {
     let r = bakaswipe_app::run(Box::new(platform));
     let _ = std::fs::remove_file(&sock);
     if let Err(e) = r {
-        eprintln!("BakaSwipe : {e}");
+        eprintln!("BakaSwipe: {e}");
         std::process::exit(1);
     }
 }

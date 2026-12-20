@@ -14,7 +14,7 @@ export struct CardData {
     studios: string,
 }
 
-// Visuel d'une carte (affiche + dégradé + infos). Tap => synopsis déplié.
+// Card visual (poster + gradient + info). Tap => expanded synopsis.
 export component AnimeCard inherits Rectangle {
     in property <CardData> data;
     in-out property <bool> expanded;
@@ -89,7 +89,7 @@ export component AnimeCard inherits Rectangle {
             animate max-height { duration: 180ms; easing: ease-out; }
         }
         if root.expanded && root.data.studios != "": Text {
-            text: "Studio : " + root.data.studios;
+            text: "Studio: " + root.data.studios;
             color: Theme.text-faint;
             font-size: 12px;
             overflow: elide;
@@ -97,18 +97,18 @@ export component AnimeCard inherits Rectangle {
     }
 }
 
-// Carte du dessus, déplaçable. Directions : 0 gauche (pas vu), 1 droite (vu), 2 haut (statut).
+// Draggable top card. Directions: 0 left (not watched), 1 right (watched), 2 up (status).
 export component SwipeCard inherits Rectangle {
     in property <CardData> data;
-    // Incrémenté par l'app pour ramener la carte au centre (dialogue annulé)
+    // Incremented by the app to bring the card back to the center (dialog cancelled)
     in property <int> reset-tick;
-    // Incrémentés par l'app pour lancer un swipe animé (boutons, clavier)
+    // Incremented by the app to start an animated swipe (buttons, keyboard)
     in property <int> fly-tick;
     in property <int> fly-dir;
-    // 0..1 : avancement vers le seuil de validation (pour animer la carte de dessous)
+    // 0..1: progress towards the swipe threshold (animates the card underneath)
     out property <float> progress: min(1, max(abs(off-x), -off-y) / threshold);
-    // Swipe validé. Gauche : appelé après l'animation de sortie. Droite/haut : tout de suite
-    // (la carte reste décalée sous le dialogue ; reset-tick la ramène si on annule).
+    // Swipe confirmed. Left: called after the exit animation. Right/up: immediately
+    // (the card stays offset under the dialog; reset-tick brings it back on cancel).
     callback swiped(int);
 
     property <length> off-x;
@@ -170,7 +170,7 @@ export component SwipeCard inherits Rectangle {
             data: root.data;
             expanded: root.expanded;
         }
-        // Tampon « VU / PAS VU / STATUT »
+        // "WATCHED / NOPE / STATUS" stamp
         stamp := Rectangle {
             property <int> dir: root.hint >= 0 ? root.hint : root.lean;
             property <color> c: dir == 1 ? Theme.green : dir == 0 ? Theme.red : Theme.star;
@@ -185,7 +185,7 @@ export component SwipeCard inherits Rectangle {
             border-radius: 12px;
             border-color: c;
             stamp-t := Text {
-                text: stamp.dir == 1 ? "VU ✓" : stamp.dir == 0 ? "PAS VU" : "STATUT ↑";
+                text: stamp.dir == 1 ? "WATCHED ✓" : stamp.dir == 0 ? "NOPE" : "STATUS ↑";
                 color: stamp.c;
                 font-size: 30px;
                 font-weight: 900;

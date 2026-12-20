@@ -1,4 +1,4 @@
-//! Tests du client MAL contre un faux serveur HTTP (std uniquement).
+//! MAL client tests against a fake HTTP server (std only).
 
 use bakaswipe_core::mal::{MalApi, MalError, TokenStore, query_param};
 use bakaswipe_core::model::MalStatus;
@@ -27,7 +27,7 @@ fn resp(code: u16, body: &str) -> Resp {
 
 type Handler = Arc<dyn Fn(&Req, usize) -> Resp + Send + Sync>;
 
-/// Serveur HTTP/1.1 minimal : une réponse par connexion (`Connection: close`).
+/// Minimal HTTP/1.1 server: one response per connection (`Connection: close`).
 struct FakeServer {
     base: String,
     requests: Arc<Mutex<Vec<Req>>>,
@@ -94,11 +94,11 @@ impl FakeServer {
         FakeServer { base, requests }
     }
 
-    /// Réponses scriptées dans l'ordre.
+    /// Scripted responses, in order.
     fn scripted(responses: Vec<Resp>) -> FakeServer {
         let q = Arc::new(Mutex::new(responses.into_iter()));
         FakeServer::start(Arc::new(move |_, _| {
-            q.lock().unwrap().next().unwrap_or_else(|| resp(599, "plus de réponse"))
+            q.lock().unwrap().next().unwrap_or_else(|| resp(599, "no more responses"))
         }))
     }
 
@@ -140,7 +140,7 @@ fn api_with_oauth(server: &FakeServer, tokens: Arc<MemTokens>, oauth: &str) -> M
 }
 
 #[test]
-fn requete_authentifiee() {
+fn authenticated_request() {
     let s = FakeServer::scripted(vec![resp(200, r#"{"name":"yanis"}"#)]);
     assert_eq!(api(&s, MemTokens::new("AT1", "RT1")).me().unwrap(), "yanis");
     let r = &s.requests()[0];
@@ -149,7 +149,7 @@ fn requete_authentifiee() {
 }
 
 #[test]
-fn refresh_sur_401_puis_rejoue() {
+fn refresh_on_401_then_replay() {
     let s = FakeServer::scripted(vec![resp(401, ""), resp(200, TOKEN_OK), resp(200, r#"{"name":"yanis"}"#)]);
     let t = MemTokens::new("AT1", "RT1");
     assert_eq!(api(&s, t.clone()).me().unwrap(), "yanis");
@@ -162,21 +162,21 @@ fn refresh_sur_401_puis_rejoue() {
 }
 
 #[test]
-fn refresh_refuse_session_expiree() {
+fn refresh_refused_session_expired() {
     let s = FakeServer::scripted(vec![resp(401, ""), resp(400, r#"{"error":"invalid_grant"}"#)]);
     assert_eq!(api(&s, MemTokens::new("AT1", "RT1")).me(), Err(MalError::AuthExpired));
 }
 
 #[test]
-fn sans_token_session_expiree_sans_requete() {
+fn no_token_session_expired_without_request() {
     let s = FakeServer::scripted(vec![]);
     assert_eq!(api(&s, MemTokens::new("", "")).me(), Err(MalError::AuthExpired));
     assert!(s.requests().is_empty());
 }
 
 #[test]
-fn refresh_impossible_reseau_pas_de_deconnexion() {
-    // Serveur OAuth injoignable : erreur réseau, pas AuthExpired, et les tokens restent.
+fn refresh_network_failure_no_logout() {
+    // OAuth server unreachable: network error, not AuthExpired, and the tokens are kept.
     let dead = TcpListener::bind("127.0.0.1:0").unwrap();
     let dead_url = format!("http://{}/oauth", dead.local_addr().unwrap());
     drop(dead);
@@ -190,7 +190,7 @@ fn refresh_impossible_reseau_pas_de_deconnexion() {
 }
 
 #[test]
-fn refresh_5xx_pas_de_deconnexion() {
+fn refresh_5xx_no_logout() {
     let s = FakeServer::scripted(vec![resp(401, ""), resp(503, "")]);
     match api(&s, MemTokens::new("AT1", "RT1")).me() {
         Err(MalError::Http { code: 503, .. }) => {}
@@ -199,13 +199,13 @@ fn refresh_5xx_pas_de_deconnexion() {
 }
 
 #[test]
-fn toujours_401_apres_refresh_session_expiree() {
+fn still_401_after_refresh_session_expired() {
     let s = FakeServer::scripted(vec![resp(401, ""), resp(200, TOKEN_OK), resp(401, "")]);
     assert_eq!(api(&s, MemTokens::new("AT1", "RT1")).me(), Err(MalError::AuthExpired));
 }
 
 #[test]
-fn refresh_concurrent_un_seul_appel() {
+fn concurrent_refresh_single_call() {
     let s = FakeServer::start(Arc::new(|r, _| {
         std::thread::sleep(Duration::from_millis(20));
         if r.path == "/oauth/token" {
@@ -230,7 +230,7 @@ fn refresh_concurrent_un_seul_appel() {
 }
 
 #[test]
-fn reessai_sur_429_et_5xx() {
+fn retries_on_429_and_5xx() {
     let s = FakeServer::scripted(vec![
         Resp { code: 429, body: String::new(), headers: vec![("Retry-After".into(), "0".into())] },
         resp(502, ""),
@@ -241,28 +241,28 @@ fn reessai_sur_429_et_5xx() {
 }
 
 #[test]
-fn abandon_apres_max_tentatives() {
+fn gives_up_after_max_attempts() {
     let s = FakeServer::scripted(vec![resp(500, "boum"), resp(500, "boum"), resp(500, "boum")]);
     assert_eq!(api(&s, MemTokens::new("AT1", "RT1")).me(), Err(MalError::Http { code: 500, body: "boum".into() }));
     assert_eq!(s.requests().len(), 3);
 }
 
 #[test]
-fn pas_de_reessai_sur_erreur_client() {
+fn no_retry_on_client_error() {
     let s = FakeServer::scripted(vec![resp(400, "")]);
     assert!(matches!(api(&s, MemTokens::new("AT1", "RT1")).me(), Err(MalError::Http { code: 400, .. })));
     assert_eq!(s.requests().len(), 1);
 }
 
 #[test]
-fn token_post_jamais_reessaye() {
+fn token_post_never_retried() {
     let s = FakeServer::scripted(vec![resp(503, ""), resp(200, TOKEN_OK)]);
     assert!(matches!(api(&s, MemTokens::new("", "")).exchange_code("c", "v"), Err(MalError::Http { code: 503, .. })));
     assert_eq!(s.requests().len(), 1);
 }
 
 #[test]
-fn delete_absent_404_ignore() {
+fn delete_missing_404_ignored() {
     let s = FakeServer::scripted(vec![resp(404, "")]);
     api(&s, MemTokens::new("AT1", "RT1")).delete_status(42).unwrap();
     let r = &s.requests()[0];
@@ -270,7 +270,7 @@ fn delete_absent_404_ignore() {
 }
 
 #[test]
-fn update_status_formulaire() {
+fn update_status_form() {
     let s = FakeServer::scripted(vec![resp(200, "{}")]);
     api(&s, MemTokens::new("AT1", "RT1")).update_status(42, MalStatus::Completed, Some(8), Some(12)).unwrap();
     let r = &s.requests()[0];
@@ -279,8 +279,8 @@ fn update_status_formulaire() {
 }
 
 #[test]
-fn ma_liste_suit_la_pagination() {
-    // Le lien "next" pointe vers le serveur lui-même : son adresse n'est connue qu'après démarrage.
+fn my_list_follows_pagination() {
+    // The "next" link points to the server itself: its address is only known after startup.
     let base: Arc<std::sync::OnceLock<String>> = Arc::default();
     let b = base.clone();
     let s = FakeServer::start(Arc::new(move |r, _| {
@@ -312,7 +312,7 @@ fn ma_liste_suit_la_pagination() {
 }
 
 #[test]
-fn echange_du_code() {
+fn code_exchange() {
     let s = FakeServer::scripted(vec![resp(200, TOKEN_OK)]);
     let t = MemTokens::new("", "");
     let a = api(&s, t.clone());
@@ -327,7 +327,7 @@ fn echange_du_code() {
 }
 
 #[test]
-fn classement_et_saison() {
+fn ranking_and_season() {
     let nodes =
         r#"{"data":[{"node":{"id":1,"title":"A","media_type":"movie"}},{"node":{"id":2,"title":"B"}}],"paging":{}}"#;
     let s = FakeServer::scripted(vec![resp(200, nodes), resp(200, nodes)]);

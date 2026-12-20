@@ -1,4 +1,4 @@
-//! Affiches : téléchargement + décodage sur quelques threads, cache sur le thread UI.
+//! Posters: download + decode on a few threads, cache on the UI thread.
 
 use std::cell::RefCell;
 use std::collections::{HashMap, HashSet, VecDeque};
@@ -9,9 +9,9 @@ use slint::{Image, Rgba8Pixel, SharedPixelBuffer};
 
 #[derive(Clone, Copy, PartialEq, Eq, Hash, Debug)]
 pub enum Size {
-    /// Vignette des listes (54×76 px logiques).
+    /// List thumbnail (54×76 logical px).
     Thumb,
-    /// Carte de swipe.
+    /// Swipe card.
     Card,
 }
 
@@ -50,7 +50,7 @@ pub struct Images {
 }
 
 impl Images {
-    /// `deliver` est appelé depuis un thread de travail : il doit renvoyer sur le thread UI.
+    /// `deliver` is called from a worker thread: it must hand over to the UI thread.
     pub fn new(threads: usize, deliver: Arc<Deliver>) -> Images {
         let queue = Arc::new(Queue { jobs: Mutex::new(Vec::new()), ready: Condvar::new() });
         let agent: ureq::Agent = ureq::Agent::config_builder()
@@ -67,7 +67,7 @@ impl Images {
                         let (url, size) = {
                             let mut jobs = queue.jobs.lock().unwrap();
                             loop {
-                                // LIFO : les dernières demandées sont celles à l'écran
+                                // LIFO: the most recently requested are the ones on screen
                                 if let Some(k) = jobs.pop() {
                                     break k;
                                 }
@@ -76,12 +76,12 @@ impl Images {
                         };
                         let px = load(&agent, &url, size);
                         if let Err(e) = &px {
-                            eprintln!("affiche {url} : {e}");
+                            eprintln!("poster {url}: {e}");
                         }
                         deliver(url, size, px.ok());
                     }
                 })
-                .expect("thread affiches");
+                .expect("poster thread");
         }
         Images { queue, cache: Default::default(), order: Default::default(), pending: Default::default() }
     }
@@ -93,7 +93,7 @@ impl Images {
         self.cache.borrow().get(&(url.to_owned(), size)).cloned()
     }
 
-    /// Demande le chargement (sans effet si déjà en cache ou en cours).
+    /// Requests loading (no-op if already cached or in flight).
     pub fn request(&self, url: &str, size: Size) {
         if url.is_empty() {
             return;
@@ -105,7 +105,7 @@ impl Images {
         let mut jobs = self.queue.jobs.lock().unwrap();
         jobs.push(key);
         if jobs.len() > MAX_QUEUE {
-            // Les plus anciennes ne sont plus à l'écran : on les oublie (redemandées si besoin)
+            // The oldest ones are no longer on screen: drop them (requested again if needed)
             let extra = jobs.len() - MAX_QUEUE;
             let dropped: Vec<Key> = jobs.drain(..extra).collect();
             let mut pending = self.pending.borrow_mut();
@@ -117,7 +117,7 @@ impl Images {
         self.queue.ready.notify_one();
     }
 
-    /// Résultat d'un thread de travail (thread UI). Retourne l'image si elle a pu être chargée.
+    /// Result from a worker thread (UI thread). Returns the image if it could be loaded.
     pub fn finished(&self, url: String, size: Size, px: Option<Pixels>) -> Option<Image> {
         let key = (url, size);
         self.pending.borrow_mut().remove(&key);

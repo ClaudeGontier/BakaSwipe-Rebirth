@@ -65,7 +65,7 @@ export component AppWindow inherits Window {
             if e.text == Key.Escape || e.text == Key.Back {
                 if AppState.swipe-dialog != 0 { AppState.cancel-dialog(); return accept; }
                 if AppState.edit-open { AppState.cancel-edit(); return accept; }
-                // Android : Retour ramène à l'onglet Swipe, puis met l'app en arrière-plan (sans la fermer)
+                // Android: Back returns to the Swipe tab, then sends the app to the background (without closing it)
                 if e.text == Key.Back && AppState.logged-in && AppState.tab != 0 {
                     AppState.tab = 0;
                     AppState.tab-changed(0);
@@ -90,7 +90,7 @@ export component AppWindow inherits Window {
 
         if AppState.logged-in: VerticalLayout {
             padding-top: root.top-inset;
-            // Sur grand écran (PC), contenu centré à largeur de téléphone confortable
+            // On large screens (PC), content centered at a comfortable phone-like width
             Rectangle {
                 vertical-stretch: 1;
                 Rectangle {
@@ -113,9 +113,9 @@ export component AppWindow inherits Window {
                     padding-right: 8px;
                     for item[i] in [
                         { label: "Swipe", icon: @image-url("icons/heart.svg") },
-                        { label: "Listes", icon: @image-url("icons/list.svg") },
+                        { label: "Lists", icon: @image-url("icons/list.svg") },
                         { label: "Stats", icon: @image-url("icons/star.svg") },
-                        { label: "Réglages", icon: @image-url("icons/gear.svg") },
+                        { label: "Settings", icon: @image-url("icons/gear.svg") },
                     ]: NavItem {
                         icon: item.icon;
                         label: item.label;

@@ -1,8 +1,8 @@
-//! Liste locale « Pas vu » (MAL ne stocke pas ce statut), plus récent en premier.
+//! Local "Not watched" list (MAL doesn't store this status), newest first.
 //!
-//! Même fichier et même format que la v1 (`skipped.json`, tableau de « nodes » MAL), sans synopsis.
-//! Écritures sur un thread dédié, regroupées (seule la dernière version compte) et atomiques :
-//! un swipe ne bloque jamais l'UI.
+//! Same file and format as v1 (`skipped.json`, array of MAL "nodes"), without synopsis.
+//! Writes happen on a dedicated thread, coalesced (only the latest version matters) and atomic:
+//! a swipe never blocks the UI.
 
 use crate::config::write_atomic;
 use crate::model::Anime;
@@ -41,7 +41,7 @@ impl SkippedStore {
                     if let Some(list) = latest
                         && let Err(e) = write_file(&p, &list)
                     {
-                        eprintln!("bakaswipe: écriture de {} impossible : {e}", p.display());
+                        eprintln!("bakaswipe: can't write {}: {e}", p.display());
                     }
                     for a in acks {
                         let _ = a.send(());
@@ -52,7 +52,7 @@ impl SkippedStore {
         SkippedStore { path, tx }
     }
 
-    /// Bloquant. `legacy` : ancien JSON (SharedPreferences v1.0.x), utilisé si le fichier n'existe pas.
+    /// Blocking. `legacy`: old JSON (SharedPreferences v1.0.x), used if the file doesn't exist.
     pub fn load(&self, legacy: Option<&str>) -> Vec<Anime> {
         match std::fs::read_to_string(&self.path) {
             Ok(txt) => parse(&txt),
@@ -67,12 +67,12 @@ impl SkippedStore {
         }
     }
 
-    /// Asynchrone : retourne tout de suite.
+    /// Asynchronous: returns immediately.
     pub fn save(&self, list: Vec<Anime>) {
         let _ = self.tx.send(Msg::Save(list));
     }
 
-    /// Attend que les écritures en attente soient sur le disque (fermeture de l'app, tests).
+    /// Waits until pending writes are on disk (app shutdown, tests).
     pub fn flush(&self) {
         let (ack, done) = mpsc::channel();
         if self.tx.send(Msg::Flush(ack)).is_ok() {
@@ -126,7 +126,7 @@ mod tests {
     }
 
     #[test]
-    fn ecriture_asynchrone_puis_relecture() {
+    fn async_write_then_reload() {
         let d = dir("rw");
         let path = d.join("skipped.json");
         let s = SkippedStore::new(path.clone());
@@ -135,7 +135,7 @@ mod tests {
         s.save(vec![anime(2), anime(1)]);
         s.flush();
         let raw = std::fs::read_to_string(&path).unwrap();
-        assert!(!raw.contains("synopsis"), "le synopsis n'est pas stocké");
+        assert!(!raw.contains("synopsis"), "the synopsis is not stored");
         let reread = SkippedStore::new(path).load(None);
         let expected: Vec<Anime> = [anime(2), anime(1)].into_iter().map(|a| Anime { synopsis: None, ..a }).collect();
         assert_eq!(reread, expected);
@@ -144,30 +144,30 @@ mod tests {
     }
 
     #[test]
-    fn migration_et_doublons() {
+    fn migration_and_duplicates() {
         let d = dir("mig");
         let path = d.join("skipped.json");
         let legacy = Value::Array([anime(1), anime(2), anime(1)].iter().map(|a| a.to_node(true)).collect()).to_string();
         let ids: Vec<u32> = SkippedStore::new(path.clone()).load(Some(&legacy)).iter().map(|a| a.id).collect();
         assert_eq!(ids, [1, 2]);
         assert!(path.exists());
-        // Le fichier prime ensuite
+        // The file takes precedence afterwards
         assert_eq!(SkippedStore::new(path).load(Some("[]")).len(), 2);
         let _ = std::fs::remove_dir_all(d);
     }
 
     #[test]
-    fn fichier_corrompu() {
+    fn corrupt_file() {
         let d = dir("bad");
         std::fs::create_dir_all(&d).unwrap();
-        std::fs::write(d.join("skipped.json"), "{pas du json").unwrap();
+        std::fs::write(d.join("skipped.json"), "{not json").unwrap();
         assert!(SkippedStore::new(d.join("skipped.json")).load(None).is_empty());
         let _ = std::fs::remove_dir_all(d);
     }
 
     #[test]
-    fn format_v1_relu() {
-        // Format écrit par la v1.1.0 (Kotlin, Anime.toJson(withSynopsis = false))
+    fn reads_v1_format() {
+        // Format written by v1.1.0 (Kotlin, Anime.toJson(withSynopsis = false))
         let v1 = r#"[{"id":21,"title":"One Piece","alternative_titles":{"en":"One Piece"},"main_picture":{"large":"https://cdn.myanimelist.net/images/anime/6/73245l.jpg"},"start_season":{"year":1999,"season":"fall"},"mean":8.72,"num_episodes":0,"media_type":"tv","genres":[{"name":"Action"}],"studios":[{"name":"Toei Animation"}]}]"#;
         let l = parse(v1);
         assert_eq!(l.len(), 1);

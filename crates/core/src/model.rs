@@ -1,5 +1,5 @@
-//! Modèles. Les animes sont (dé)sérialisés au format « node » de l'API MAL, ce qui permet de
-//! relire tel quel le `skipped.json` écrit par la v1 (Kotlin).
+//! Models. Anime are (de)serialized in the MAL API "node" format, so the `skipped.json` written
+//! by v1 (Kotlin) can be read as is.
 
 use serde_json::{Map, Value, json};
 use std::collections::BTreeSet;
@@ -29,7 +29,7 @@ fn names(v: Option<&Value>) -> Vec<String> {
 }
 
 impl Anime {
-    /// Lit un « node » MAL. `None` si l'id est absent.
+    /// Reads a MAL "node". `None` if the id is missing.
     pub fn from_node(o: &Value) -> Option<Anime> {
         let id = u32::try_from(o.get("id")?.as_u64()?).ok()?;
         let pic = o.get("main_picture");
@@ -51,7 +51,7 @@ impl Anime {
         })
     }
 
-    /// Sérialise au format « node » MAL (relu par [`Anime::from_node`]).
+    /// Serializes to the MAL "node" format (read back by [`Anime::from_node`]).
     pub fn to_node(&self, with_synopsis: bool) -> Value {
         let mut m = Map::new();
         m.insert("id".into(), json!(self.id));
@@ -88,13 +88,13 @@ impl Anime {
         }
     }
 
-    /// Titre secondaire à afficher sous le titre principal (l'autre langue), s'il diffère.
+    /// Secondary title shown under the main one (the other language), if different.
     pub fn alt_title(&self, english: bool) -> Option<&str> {
         let alt = if english { Some(self.title.as_str()) } else { self.title_en.as_deref() };
         alt.filter(|a| *a != self.display_title(english))
     }
 
-    /// Clé de format normalisée pour les filtres (tv, movie, ova, ona, special, music).
+    /// Normalized format key for the filters (tv, movie, ova, ona, special, music).
     pub fn type_key(&self) -> &str {
         match self.media_type.as_deref() {
             Some("tv_special") => "special",
@@ -143,7 +143,7 @@ impl MalStatus {
     }
 }
 
-/// Entrée de liste. `status == None` => entrée locale « Pas vu » (rien sur MAL).
+/// List entry. `status == None` => local Not watched entry (nothing on MAL).
 #[derive(Debug, Clone, PartialEq)]
 pub struct ListEntry {
     pub anime: Anime,
@@ -178,7 +178,7 @@ impl DeckMode {
 
     pub fn label(self) -> &'static str {
         match self {
-            DeckMode::Popular => "Populaires",
+            DeckMode::Popular => "Popular",
             DeckMode::Mix => "Mix",
             DeckMode::Random => "Full random",
         }
@@ -186,9 +186,9 @@ impl DeckMode {
 
     pub fn help(self) -> &'static str {
         match self {
-            DeckMode::Popular => "Que des animes connus (top popularité).",
-            DeckMode::Mix => "Populaires + moins connus, bon équilibre.",
-            DeckMode::Random => "N'importe quoi du catalogue MAL, obscur inclus.",
+            DeckMode::Popular => "Well-known anime only (top popularity).",
+            DeckMode::Mix => "Popular + lesser-known, a good balance.",
+            DeckMode::Random => "Anything from the MAL catalog, obscure titles included.",
         }
     }
 }
@@ -219,46 +219,46 @@ impl Filters {
         }
     }
 
-    /// Intervalle d'années normalisé (min ≤ max).
+    /// Normalized year range (min ≤ max).
     pub fn years(&self) -> (i32, i32) {
         (self.year_min.min(self.year_max), self.year_min.max(self.year_max))
     }
 }
 
-pub fn season_fr(s: Option<&str>) -> &'static str {
+pub fn season_name(s: Option<&str>) -> &'static str {
     match s {
-        Some("winter") => "Hiver",
-        Some("spring") => "Printemps",
-        Some("summer") => "Été",
-        Some("fall") => "Automne",
+        Some("winter") => "Winter",
+        Some("spring") => "Spring",
+        Some("summer") => "Summer",
+        Some("fall") => "Fall",
         _ => "",
     }
 }
 
 pub fn score_label(s: u8) -> &'static str {
     match s {
-        10 => "Chef-d'œuvre",
-        9 => "Excellent",
-        8 => "Très bon",
-        7 => "Bon",
-        6 => "Correct",
-        5 => "Moyen",
-        4 => "Mauvais",
-        3 => "Très mauvais",
+        10 => "Masterpiece",
+        9 => "Great",
+        8 => "Very Good",
+        7 => "Good",
+        6 => "Fine",
+        5 => "Average",
+        4 => "Bad",
+        3 => "Very Bad",
         2 => "Horrible",
-        1 => "Catastrophique",
-        _ => "Sans note",
+        1 => "Appalling",
+        _ => "No score",
     }
 }
 
-/// Année courante (UTC), sans dépendance : suffisant pour borner les filtres.
+/// Current year (UTC), dependency-free: good enough to bound the filters.
 pub fn current_year() -> i32 {
     let secs =
         std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
     year_from_unix(secs)
 }
 
-/// Algorithme « civil from days » (Howard Hinnant).
+/// "civil from days" algorithm (Howard Hinnant).
 pub fn year_from_unix(secs: i64) -> i32 {
     let z = secs.div_euclid(86_400) + 719_468;
     let era = z.div_euclid(146_097);
@@ -281,14 +281,14 @@ mod tests {
              "main_picture":{"medium":"https://cdn/m.jpg","large":"https://cdn/l.jpg"},
              "start_season":{"year":2009,"season":"spring"},"mean":9.1,
              "genres":[{"id":1,"name":"Action"},{"id":2,"name":"Adventure"}],
-             "num_episodes":64,"media_type":"tv","synopsis":"Deux frères…",
+             "num_episodes":64,"media_type":"tv","synopsis":"Two brothers…",
              "studios":[{"id":4,"name":"Bones"}]}"#,
         )
         .unwrap()
     }
 
     #[test]
-    fn from_node_lit_tous_les_champs() {
+    fn from_node_reads_all_fields() {
         let a = Anime::from_node(&node()).unwrap();
         assert_eq!(a.id, 5114);
         assert_eq!(a.display_title(true), "Fullmetal Alchemist: Brotherhood");
@@ -301,11 +301,11 @@ mod tests {
         assert_eq!(a.episodes, 64);
         assert_eq!(a.genres, ["Action", "Adventure"]);
         assert_eq!(a.studios, ["Bones"]);
-        assert_eq!(a.synopsis.as_deref(), Some("Deux frères…"));
+        assert_eq!(a.synopsis.as_deref(), Some("Two brothers…"));
     }
 
     #[test]
-    fn from_node_champs_absents() {
+    fn from_node_missing_fields() {
         let a = Anime::from_node(&json!({"id":1,"title":"X","main_picture":{"medium":"m.jpg"}})).unwrap();
         assert_eq!(a.picture.as_deref(), Some("m.jpg"));
         assert_eq!(
@@ -314,20 +314,20 @@ mod tests {
         );
         assert_eq!(a.display_title(true), "X");
         assert_eq!(a.alt_title(true), None);
-        assert!(Anime::from_node(&json!({"title":"sans id"})).is_none());
+        assert!(Anime::from_node(&json!({"title":"no id"})).is_none());
     }
 
     #[test]
-    fn aller_retour() {
+    fn roundtrip() {
         let a = Anime::from_node(&node()).unwrap();
         assert_eq!(Anime::from_node(&a.to_node(true)).unwrap(), a);
-        let sans = a.to_node(false);
-        assert!(sans.get("synopsis").is_none());
-        assert_eq!(Anime::from_node(&sans).unwrap(), Anime { synopsis: None, ..a.clone() });
+        let without = a.to_node(false);
+        assert!(without.get("synopsis").is_none());
+        assert_eq!(Anime::from_node(&without).unwrap(), Anime { synopsis: None, ..a.clone() });
     }
 
     #[test]
-    fn type_key_normalise() {
+    fn type_key_normalized() {
         let key = |t: &str| Anime::from_node(&json!({"id":1,"media_type":t})).unwrap().type_key().to_owned();
         for (t, k) in [
             ("tv", "tv"),
@@ -344,7 +344,7 @@ mod tests {
     }
 
     #[test]
-    fn statuts_et_modes() {
+    fn statuses_and_modes() {
         for s in MalStatus::ALL {
             assert_eq!(MalStatus::from_api(s.api()), Some(s));
         }
@@ -355,7 +355,7 @@ mod tests {
     }
 
     #[test]
-    fn annee_depuis_timestamp() {
+    fn year_from_timestamp() {
         assert_eq!(year_from_unix(0), 1970);
         assert_eq!(year_from_unix(1_798_761_599), 2026); // 2026-12-31T23:59:59Z
         assert_eq!(year_from_unix(1_798_761_600), 2027);

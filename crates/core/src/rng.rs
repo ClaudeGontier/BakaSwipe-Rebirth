@@ -1,21 +1,21 @@
-//! Aléatoire sans dépendance. Android et Linux ont tous deux `/dev/urandom` (noyau Linux).
+//! Dependency-free randomness. Android and Linux both have `/dev/urandom` (Linux kernel).
 
 use std::io::Read;
 
-/// Octets cryptographiquement sûrs (PKCE, state OAuth).
+/// Cryptographically secure bytes (PKCE, OAuth state).
 pub fn secure_bytes(n: usize) -> std::io::Result<Vec<u8>> {
     let mut buf = vec![0u8; n];
     std::fs::File::open("/dev/urandom")?.read_exact(&mut buf)?;
     Ok(buf)
 }
 
-/// Chaîne aléatoire sûre sur l'alphabet « unreserved » de la RFC 7636 (rejet => pas de biais).
+/// Secure random string over the RFC 7636 "unreserved" alphabet (rejection sampling => no bias).
 pub fn secure_string(len: usize) -> std::io::Result<String> {
     const CHARS: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
     let mut out = String::with_capacity(len);
     while out.len() < len {
         for b in secure_bytes(len * 2)? {
-            // 66 caractères : on garde les octets < 198 (= 3 × 66)
+            // 66 characters: keep bytes < 198 (= 3 × 66)
             if b < 198 && out.len() < len {
                 out.push(CHARS[(b % 66) as usize] as char);
             }
@@ -24,7 +24,7 @@ pub fn secure_string(len: usize) -> std::io::Result<String> {
     Ok(out)
 }
 
-/// PRNG xorshift64* : pour le tirage du deck uniquement (pas de crypto).
+/// xorshift64* PRNG: for deck picking only (not crypto).
 #[derive(Debug, Clone)]
 pub struct Rng(u64);
 
@@ -52,7 +52,7 @@ impl Rng {
         x.wrapping_mul(0x2545_F491_4F6C_DD1D)
     }
 
-    /// Entier dans `[lo, hi)`. `hi <= lo` => `lo`.
+    /// Integer in `[lo, hi)`. `hi <= lo` => `lo`.
     pub fn range(&mut self, lo: i64, hi: i64) -> i64 {
         if hi <= lo {
             return lo;
@@ -77,7 +77,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn chaine_sure() {
+    fn secure_string_charset() {
         let s = secure_string(96).unwrap();
         assert_eq!(s.len(), 96);
         assert!(s.bytes().all(|c| c.is_ascii_alphanumeric() || b"-._~".contains(&c)));
@@ -85,7 +85,7 @@ mod tests {
     }
 
     #[test]
-    fn bornes_et_melange() {
+    fn bounds_and_shuffle() {
         let mut r = Rng::seeded(42);
         for _ in 0..1000 {
             let v = r.range(3, 7);

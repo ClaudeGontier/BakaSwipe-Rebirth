@@ -1,14 +1,14 @@
-//! Mise en forme pure (modèle -> données d'affichage), testable sans fenêtre.
+//! Pure formatting (model -> display data), testable without a window.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 
-use bakaswipe_core::model::{ALL_TYPES, Anime, DeckMode, Filters, ListEntry, MalStatus, score_label, season_fr};
+use bakaswipe_core::model::{ALL_TYPES, Anime, DeckMode, Filters, ListEntry, MalStatus, score_label, season_name};
 use slint::{Image, ModelRc, SharedString, VecModel};
 
 use crate::{BarData, CardData, EntryData, FiltersData, KV};
 
-pub const SORTS: usize = 4; // Récent, Note, Titre, Année
-/// Onglets des listes : les 5 statuts MAL puis « Pas vu ».
+pub const SORTS: usize = 4; // Recent, Score, Title, Year
+/// List tabs: the 5 MAL statuses, then Not watched.
 pub const SKIPPED_TAB: usize = MalStatus::ALL.len();
 
 fn model<T: Clone + 'static>(v: Vec<T>) -> ModelRc<T> {
@@ -20,13 +20,13 @@ pub fn card(a: &Anime, en: bool, poster: Option<Image>) -> CardData {
     let alt = a.alt_title(en).filter(|t| *t != title).unwrap_or_default();
     let mut pills: Vec<SharedString> = Vec::new();
     if let Some(y) = a.year {
-        pills.push(format!("{} {y}", season_fr(a.season.as_deref())).trim().into());
+        pills.push(format!("{} {y}", season_name(a.season.as_deref())).trim().into());
     }
     if let Some(t) = a.media_type.as_deref().filter(|t| !t.is_empty()) {
         pills.push(t.to_uppercase().into());
     }
     if a.episodes > 0 {
-        pills.push(format!("{} ép.", a.episodes).into());
+        pills.push(format!("{} ep.", a.episodes).into());
     }
     CardData {
         id: a.id as i32,
@@ -42,14 +42,14 @@ pub fn card(a: &Anime, en: bool, poster: Option<Image>) -> CardData {
     }
 }
 
-/// « 2009 · TV · 12/64 ép. »
+/// "2009 · TV · 12/64 ep."
 pub fn entry_subtitle(e: &ListEntry) -> String {
     let a = &e.anime;
     let eps = match e.status {
-        None if a.episodes > 0 => Some(format!("{} ép.", a.episodes)),
+        None if a.episodes > 0 => Some(format!("{} ep.", a.episodes)),
         None => None,
-        Some(_) if a.episodes > 0 => Some(format!("{}/{} ép.", e.watched, a.episodes)),
-        Some(_) if e.watched > 0 => Some(format!("{} ép.", e.watched)),
+        Some(_) if a.episodes > 0 => Some(format!("{}/{} ep.", e.watched, a.episodes)),
+        Some(_) if e.watched > 0 => Some(format!("{} ep.", e.watched)),
         Some(_) => None,
     };
     [a.year.map(|y| y.to_string()), a.media_type.as_deref().filter(|t| !t.is_empty()).map(str::to_uppercase), eps]
@@ -70,12 +70,12 @@ pub fn entry(e: &ListEntry, en: bool, poster: Option<Image>) -> EntryData {
     }
 }
 
-/// Entrée locale « Pas vu » (pas de statut MAL).
+/// Local Not watched entry (no MAL status).
 pub fn skipped_entry(a: &Anime) -> ListEntry {
     ListEntry { anime: a.clone(), status: None, score: 0, watched: 0, updated_at: None }
 }
 
-/// Filtre (recherche) puis tri. `skipped_tab` : « Récent » = ordre d'ajout (déjà le plus récent d'abord).
+/// Filter (search) then sort. `skipped_tab`: "Recent" = insertion order (already newest first).
 pub fn select<'a>(
     list: impl Iterator<Item = &'a ListEntry>,
     query: &str,
@@ -128,7 +128,7 @@ pub fn stats(lib: &[ListEntry], skipped: usize) -> Stats {
 
     let mut status: Vec<KV> =
         MalStatus::ALL.iter().map(|s| kv(s.label(), lib.iter().filter(|e| e.status == Some(*s)).count())).collect();
-    status.push(kv("Pas vu (local)", skipped));
+    status.push(kv("Not watched (local)", skipped));
 
     let mut dist = [0usize; 11];
     for s in &scored {
@@ -139,9 +139,9 @@ pub fn stats(lib: &[ListEntry], skipped: usize) -> Stats {
         .rev()
         .map(|s| BarData { score: s as i32, count: dist[s] as i32, ratio: dist[s] as f32 / max_bar as f32 })
         .collect();
-    // Note la plus donnée (la plus basse en cas d'égalité, comme maxBy sur 1..10)
+    // Most given score (the lowest on ties, like maxBy over 1..10)
     let top = (1..=10).fold(0, |best, s| if best == 0 || dist[s] > dist[best] { s } else { best });
-    let top_score = format!("Note la plus donnée : {top} ({})", score_label(top as u8));
+    let top_score = format!("Most given score: {top} ({})", score_label(top as u8));
 
     let completed = || lib.iter().filter(|e| e.status == Some(MalStatus::Completed));
     let mut genres: HashMap<&str, usize> = HashMap::new();
@@ -164,7 +164,7 @@ pub fn stats(lib: &[ListEntry], skipped: usize) -> Stats {
         has_scores: !scored.is_empty(),
         top_score,
         genres: genres.into_iter().take(8).map(|(g, n)| kv(g, n)).collect(),
-        decades: decades.into_iter().map(|(d, n)| kv(format!("Années {d}"), n)).collect(),
+        decades: decades.into_iter().map(|(d, n)| kv(format!("{d}s"), n)).collect(),
     }
 }
 
@@ -214,7 +214,7 @@ pub fn filters_from(d: &FiltersData, base: &Filters) -> Filters {
     }
 }
 
-/// Coupe un message d'erreur trop long (corps HTTP…) pour un toast.
+/// Truncates an overly long error message (HTTP body…) for a toast.
 pub fn short(msg: &str) -> String {
     const MAX: usize = 180;
     if msg.chars().count() <= MAX { msg.to_owned() } else { msg.chars().take(MAX).collect::<String>() + "…" }
@@ -261,7 +261,7 @@ mod tests {
         assert_eq!(c.alt_title, "Hagane");
         assert_eq!(c.mean, "9.10");
         let pills: Vec<SharedString> = c.pills.iter().collect();
-        assert_eq!(pills, ["Printemps 2009", "TV", "64 ép."]);
+        assert_eq!(pills, ["Spring 2009", "TV", "64 ep."]);
         assert_eq!(c.genres, "Action · Drama");
         let c = card(&a, false, None);
         assert_eq!(c.alt_title, "FMA");
@@ -270,8 +270,8 @@ mod tests {
     #[test]
     fn subtitles() {
         let e = entry_of(1, "A", MalStatus::Watching, 0, "");
-        assert_eq!(entry_subtitle(&e), "2009 · TV · 12/64 ép.");
-        assert_eq!(entry_subtitle(&skipped_entry(&e.anime)), "2009 · TV · 64 ép.");
+        assert_eq!(entry_subtitle(&e), "2009 · TV · 12/64 ep.");
+        assert_eq!(entry_subtitle(&skipped_entry(&e.anime)), "2009 · TV · 64 ep.");
     }
 
     #[test]
@@ -305,9 +305,9 @@ mod tests {
         assert_eq!(s.bars[0].score, 10);
         assert_eq!(s.bars[2].count, 2);
         assert_eq!(s.bars[2].ratio, 1.0);
-        assert!(s.top_score.starts_with("Note la plus donnée : 8"));
+        assert!(s.top_score.starts_with("Most given score: 8"));
         assert_eq!(s.genres[0].value, "2");
-        assert_eq!(s.decades[0].key, "Années 2000");
+        assert_eq!(s.decades[0].key, "2000s");
         assert_eq!(stats(&[], 0).mean, "–");
     }
 

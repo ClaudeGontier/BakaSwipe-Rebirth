@@ -1,6 +1,6 @@
 [package]
 name = "bakaswipe-android"
-description = "Point d'entrée Android de BakaSwipe (NativeActivity)"
+description = "BakaSwipe Android entry point (NativeActivity)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true

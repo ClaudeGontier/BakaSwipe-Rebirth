@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Icône adaptive (Android 8+) : sans elle, le launcher réduit l'icône legacy dans un cercle blanc.
-     Le logo occupe les 72dp visibles sur les 108dp du calque (marge de 18dp = 1/6 de chaque côté). -->
+<!-- Adaptive icon (Android 8+): without it, the launcher shrinks the legacy icon inside a white circle.
+     The logo fills the visible 72dp of the 108dp layer (18dp margin = 1/6 on each side). -->
 <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
     <background android:drawable="@color/bg" />
     <foreground>

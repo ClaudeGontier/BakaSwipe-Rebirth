@@ -1,7 +1,7 @@
-// Widgets maison aux couleurs de BakaSwipe (la palette des widgets standard n'est pas modifiable).
+// Custom widgets in BakaSwipe colors (the standard widgets' palette can't be changed).
 import { Theme } from "theme.slint";
 
-// kind : 0 plein (cyan), 1 contour, 2 texte
+// kind: 0 filled (cyan), 1 outlined, 2 text
 export component Button inherits Rectangle {
     in property <string> text;
     in property <image> icon;
@@ -101,7 +101,7 @@ export component Toggle inherits Rectangle {
     }
 }
 
-// Ligne « libellé ………… interrupteur »
+// "label ………… switch" row
 export component SwitchRow inherits HorizontalLayout {
     in property <string> text;
     in-out property <bool> checked;
@@ -124,11 +124,11 @@ export component SwitchRow inherits HorizontalLayout {
     }
 }
 
-// Curseur d'entier (années)
+// Integer slider (years)
 export component IntSlider inherits Rectangle {
     in property <int> minimum: 0;
     in property <int> maximum: 100;
-    // Pas d'affectation interne : le parent met à jour sa donnée dans changed(), la liaison suit
+    // No internal assignment: the parent updates its data in changed(), the binding follows
     in property <int> value;
     in property <bool> enabled: true;
     callback changed(int);
@@ -273,7 +273,7 @@ export component KeyValue inherits HorizontalLayout {
     }
 }
 
-// Indicateur de chargement (arc qui tourne)
+// Loading indicator (spinning arc)
 export component Spinner inherits Rectangle {
     in property <color> tint: Theme.cyan;
     width: 44px;
@@ -293,7 +293,7 @@ export component Spinner inherits Rectangle {
     }
 }
 
-// Barre de progression indéterminée (haut des listes)
+// Indeterminate progress bar (top of the lists)
 export component LinearProgress inherits Rectangle {
     height: 3px;
     clip: true;
@@ -305,7 +305,7 @@ export component LinearProgress inherits Rectangle {
     }
 }
 
-// Rond d'action sous la carte (✕ ↑ ✓)
+// Round action button under the card (✕ ↑ ✓)
 export component RoundAction inherits VerticalLayout {
     in property <image> icon;
     in property <color> color;
@@ -346,7 +346,7 @@ export component RoundAction inherits VerticalLayout {
     }
 }
 
-// Fond assombri + carte centrée pour les dialogues
+// Dimmed backdrop + centered card for dialogs
 export component Dialog inherits Rectangle {
     in property <string> title;
     in property <length> max-card-width: 440px;
@@ -361,7 +361,7 @@ export component Dialog inherits Rectangle {
         background: Theme.surface-high;
         border-radius: 26px;
         clip: true;
-        // Absorbe les clics pour qu'ils ne ferment pas le dialogue
+        // Swallows clicks so they don't close the dialog
         TouchArea { }
         content := VerticalLayout {
             padding: 22px;

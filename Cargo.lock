@@ -484,7 +484,7 @@ dependencies = [
 
 [[package]]
 name = "bakaswipe"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "bakaswipe-core",
  "image",
@@ -495,7 +495,7 @@ dependencies = [
 
 [[package]]
 name = "bakaswipe-android"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "bakaswipe",
  "jni 0.22.5",
@@ -504,7 +504,7 @@ dependencies = [
 
 [[package]]
 name = "bakaswipe-core"
-version = "2.0.0"
+version = "2.0.1"
 dependencies = [
  "serde_json",
  "ureq",

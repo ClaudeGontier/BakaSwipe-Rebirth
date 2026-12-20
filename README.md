@@ -1,93 +1,93 @@
 # BakaSwipe
 
-Tinder-like pour ta liste MyAnimeList, sur **Android** et **Linux** (Wayland natif).
+Tinder-like for your MyAnimeList list, on **Android** and **Linux** (native Wayland).
 
-| Geste | Clavier (PC) | Action MAL |
+| Gesture | Keyboard (PC) | MAL action |
 |---|---|---|
-| → droite | → | Completed + note (1–10 ou sans note) |
-| ← gauche | ← | Pas vu : aucun statut sur MAL, gardé en local pour ne plus le revoir |
-| ↑ haut | ↑ | Choix Watching / Plan to Watch / On-Hold / Dropped |
-| tap carte | clic | Déplie le synopsis |
-| ↶ Annuler | Ctrl+Z | Annule le dernier swipe |
+| → right | → | Completed + score (1–10 or no score) |
+| ← left | ← | Not watched: no status on MAL, kept locally so it won't show up again |
+| ↑ up | ↑ | Pick Watching / Plan to Watch / On-Hold / Dropped |
+| tap card | click | Expands the synopsis |
+| ↶ Undo | Ctrl+Z | Undoes the last swipe |
 
-Onglets : **Swipe**, **Listes** (un onglet par statut + Pas vu, recherche, tri, édition), **Stats**, **Réglages**
-(mode de tirage, années, formats, titres anglais, NSFW).
+Tabs: **Swipe**, **Lists** (one tab per status + Not watched, search, sorting, editing), **Stats**, **Settings**
+(picking mode, years, formats, English titles, NSFW).
 
 ## Installation
 
-- **Android 8+** : `BakaSwipe-vX.Y.Z.apk` dans les [releases](https://github.com/ClaudeGontier/BakaSwipe-Rebirth/releases).
-  La v2 se met à jour par-dessus la v1 (même signature) et reprend connexion, filtres et « Pas vu ».
-- **Arch Linux (AUR)** : paquet `bakaswipe-bin` (`yay -S bakaswipe-bin`), binaire de l'archive de la release.
-- **Autres distributions** : archive `bakaswipe-X.Y.Z-x86_64-linux.tar.gz`, puis `./install.sh`
-  (`PREFIX=~/.local ./install.sh` sans sudo). Le `.desktop` enregistre `bakaswipe://` pour le retour de connexion.
+- **Android 8+**: `BakaSwipe-vX.Y.Z.apk` from the [releases](https://github.com/ClaudeGontier/BakaSwipe-Rebirth/releases).
+  v2 updates over v1 (same signature) and keeps your session, filters and Not watched list.
+- **Arch Linux (AUR)**: [`bakaswipe-bin`](https://aur.archlinux.org/packages/bakaswipe-bin) (`yay -S bakaswipe-bin`).
+- **Other distributions**: `bakaswipe-X.Y.Z-x86_64-linux.tar.gz` archive, then `./install.sh`
+  (`PREFIX=~/.local ./install.sh` without sudo). The `.desktop` file registers `bakaswipe://` for the sign-in redirect.
 
-Linux : Wayland uniquement (pas de X11/XWayland), OpenGL ES 2 / EGL.
+Linux: Wayland only (no X11/XWayland), OpenGL ES 2 / EGL.
 
-## Client ID MAL
+## MAL Client ID
 1. https://myanimelist.net/apiconfig → **Create ID**
-2. App Type : **Android** (pas de secret ; marche aussi pour la version Linux)
-3. App Redirect URL : `bakaswipe://oauth`
-4. Copie le **Client ID**
+2. App Type: **Android** (no secret; also works for the Linux version)
+3. App Redirect URL: `bakaswipe://oauth`
+4. Copy the **Client ID**
 
-Tu le tapes au premier lancement, ou tu l'intègres au build avec la variable `MAL_CLIENT_ID`.
+Enter it on first launch, or bake it into the build with the `MAL_CLIENT_ID` variable.
 
 ## Build
 
 Rust stable (≥ 1.100).
 
 ```sh
-cargo test --workspace                 # tests (cœur + mise en forme)
-cargo run -p bakaswipe                 # app Linux (dépendances : fontconfig, libxkbcommon, wayland, EGL)
+cargo test --workspace                 # tests (core + formatting)
+cargo run -p bakaswipe                 # Linux app (dependencies: fontconfig, libxkbcommon, wayland, EGL)
 cargo build --release -p bakaswipe     # -> target/release/bakaswipe
 ```
 
-**APK** (sans Gradle) : JDK, Android SDK (plateforme 37, build-tools, NDK), `cargo install cargo-ndk`,
-`rustup target add aarch64-linux-android x86_64-linux-android`, puis :
+**APK** (no Gradle): JDK, Android SDK (platform 37, build-tools, NDK), `cargo install cargo-ndk`,
+`rustup target add aarch64-linux-android x86_64-linux-android`, then:
 ```sh
 ANDROID_HOME=~/Android/Sdk android/build-apk.sh   # -> dist/BakaSwipe-vX.Y.Z.apk
 ```
-Sans `SIGNING_KEYSTORE`, l'APK est signé avec la clé debug : installable, mais pas de mise à jour par-dessus une version CI.
+Without `SIGNING_KEYSTORE`, the APK is signed with the debug key: installable, but it can't update a CI build.
 
-**Tester sans compte MAL** : `tools/fakemal.py` simule l'API (catalogue, liste, OAuth) :
+**Testing without a MAL account**: `tools/fakemal.py` simulates the API (catalog, list, OAuth):
 ```sh
 python3 tools/fakemal.py &
 BAKASWIPE_API_BASE=http://127.0.0.1:8765/v2 BAKASWIPE_OAUTH_BASE=http://127.0.0.1:8765/v1/oauth2 cargo run -p bakaswipe
 ```
-(Android : mêmes variables au build de l'APK + `adb reverse tcp:8765 tcp:8765`.)
+(Android: same variables when building the APK + `adb reverse tcp:8765 tcp:8765`.)
 
-**CI** (GitHub Actions) : chaque push lance les tests et produit l'APK et l'archive Linux en artifacts.
-Un push sur `main` avec une version (`Cargo.toml`) pas encore taguée crée la release `vX.Y.Z` : APK, archive Linux,
-et la section correspondante de `CHANGELOG.md` en description.
-Aussi possible : pousser un tag `vX.Y.Z`, ou lancer le workflow à la main avec `release=vX.Y.Z`.
-Ensuite `aur.yml` remplit `packaging/aur/PKGBUILD` (version + sha256 de l'archive) et pousse `bakaswipe-bin` sur l'AUR ;
-lançable à la main avec `tag=vX.Y.Z` pour republier une release.
-Secrets : `SIGNING_KEYSTORE_B64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `AUR_SSH_KEY` (clé SSH privée
-du compte AUR ; sans elle rien n'est poussé), et optionnellement `MAL_CLIENT_ID`.
+**CI** (GitHub Actions): every push runs the tests and builds the APK and the Linux archive as artifacts.
+A push to `main` with a version (`Cargo.toml`) that isn't tagged yet creates the `vX.Y.Z` release: APK, Linux archive,
+and the matching `CHANGELOG.md` section as description.
+Also possible: push a `vX.Y.Z` tag, or run the workflow manually with `release=vX.Y.Z`.
+Then `aur.yml` fills in `packaging/aur/PKGBUILD` (version + archive sha256) and pushes `bakaswipe-bin` to the AUR;
+it can be run manually with `tag=vX.Y.Z` to republish a release.
+Secrets: `SIGNING_KEYSTORE_B64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `AUR_SSH_KEY` (private SSH key
+of the AUR account; without it nothing is pushed), and optionally `MAL_CLIENT_ID`.
 
-## Tirage semi-aléatoire
-- **Populaires** : top ~500 en popularité (ou top 25 de la saison si filtre d'années)
-- **Mix** : top ~3000 (ou top 80 de la saison)
-- **Full random** : jusqu'à ~14000 / toute la saison
-- Seulement certains formats classés (TV, film, OVA, spécial) : pioche dans leurs classements
-- Filtre d'années : tire une saison au hasard dans l'intervalle
-- Les animes déjà dans ta liste MAL ou marqués « Pas vu » sont exclus
+## Semi-random picking
+- **Popular**: top ~500 by popularity (or top 25 of the season with a year filter)
+- **Mix**: top ~3000 (or top 80 of the season)
+- **Full random**: up to ~14000 / the whole season
+- Only some ranked formats (TV, movie, OVA, special): picks from their own rankings
+- Year filter: picks a random season within the range
+- Anime already in your MAL list or marked Not watched are excluded
 
 ## Stack
-Rust, [Slint](https://slint.dev) (UI, rendu OpenGL femtovg), ureq + rustls (HTTP), serde_json, image.
-- `crates/core` : API MAL (OAuth PKCE, réessais, refresh), tirage du deck, config, « Pas vu », migration v1.
-- `crates/app` : UI Slint (`ui/`), contrôleur, chargement des affiches, binaire Linux.
-- `crates/android` : point d'entrée NativeActivity, `android/` : manifeste, ressources, script d'APK.
+Rust, [Slint](https://slint.dev) (UI, femtovg OpenGL renderer), ureq + rustls (HTTP), serde_json, image.
+- `crates/core`: MAL API (OAuth PKCE, retries, refresh), deck picking, config, Not watched list, v1 migration.
+- `crates/app`: Slint UI (`ui/`), controller, poster loading, Linux binary.
+- `crates/android`: NativeActivity entry point; `android/`: manifest, resources, APK script.
 
-## Licence
+## License
 Copyright (C) 2026 ClaudeGontier
 
-Ce programme est un logiciel libre : tu peux le redistribuer et/ou le modifier selon les termes de la
-[GNU General Public License version 3](LICENSE) (GPL-3.0-only) telle que publiée par la Free Software Foundation.
-Il est distribué SANS AUCUNE GARANTIE.
+This program is free software: you can redistribute it and/or modify it under the terms of the
+[GNU General Public License version 3](LICENSE) (GPL-3.0-only) as published by the Free Software Foundation.
+It is distributed WITHOUT ANY WARRANTY.
 
-### Icône
-L'icône n'est pas couverte par la GPL :
-- **Image de fond** : par [@picociko_cr](https://x.com/picociko_cr), placée par son auteur dans le domaine public.
-- **Logo au premier plan** : logo officiel MyAnimeList, propriété de MyAnimeList (à remplacer avant toute diffusion publique).
+### Icon
+The icon is not covered by the GPL:
+- **Background image**: by [@picociko_cr](https://x.com/picociko_cr), released into the public domain by its author.
+- **Foreground logo**: official MyAnimeList logo, property of MyAnimeList.
 
-Les icônes d'interface (`crates/app/ui/icons`) viennent de Material Icons (Apache 2.0).
+The UI icons (`crates/app/ui/icons`) come from Material Icons (Apache 2.0).

@@ -1,11 +1,11 @@
 name: AUR
 
-# Publie bakaswipe-bin sur l'AUR (ssh://aur@aur.archlinux.org/bakaswipe-bin.git) à partir de
-# l'archive Linux d'une release GitHub : pkgver + sha256 remplis, .SRCINFO généré, commit, push.
-# - Appelé par build.yml après chaque release.
-# - Lançable à la main (Actions > AUR > Run workflow, tag = v2.0.0) pour (re)publier une release.
-# Secret AUR_SSH_KEY = clé privée SSH dont la publique est dans le compte AUR. Sans lui :
-# PKGBUILD/.SRCINFO seulement en artifact, rien n'est poussé.
+# Publishes bakaswipe-bin to the AUR (ssh://aur@aur.archlinux.org/bakaswipe-bin.git) from the
+# Linux archive of a GitHub release: pkgver + sha256 filled in, .SRCINFO generated, commit, push.
+# - Called by build.yml after every release.
+# - Can be run manually (Actions > AUR > Run workflow, tag = v2.0.0) to (re)publish a release.
+# AUR_SSH_KEY secret = private SSH key whose public key is in the AUR account. Without it:
+# PKGBUILD/.SRCINFO only as an artifact, nothing is pushed.
 on:
   workflow_call:
     inputs:
@@ -15,7 +15,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: 'Release à publier (ex. v2.0.0)'
+        description: 'Release to publish (e.g. v2.0.0)'
         required: true
 
 permissions:
@@ -53,12 +53,12 @@ jobs:
           AUR_SSH_KEY: ${{ secrets.AUR_SSH_KEY }}
         run: |
           if [ -z "$AUR_SSH_KEY" ]; then
-            echo "::warning::Secret AUR_SSH_KEY absent : rien n'est poussé sur l'AUR (PKGBUILD en artifact)."
+            echo "::warning::AUR_SSH_KEY secret missing: nothing pushed to the AUR (PKGBUILD as an artifact)."
             exit 0
           fi
           mkdir -p ~/.ssh && chmod 700 ~/.ssh
           printf '%s\n' "$AUR_SSH_KEY" > ~/.ssh/aur && chmod 600 ~/.ssh/aur
-          # Clé d'hôte publiée sur https://aur.archlinux.org (SHA256:RFzBCUItH9LZS0cKB5UE6ceAYhBD5C8GeOBip8Z11+4)
+          # Host key published on https://aur.archlinux.org (SHA256:RFzBCUItH9LZS0cKB5UE6ceAYhBD5C8GeOBip8Z11+4)
           echo 'aur.archlinux.org ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIEuBKrPzbawxA/k2g6NcyV5jmqwJ2s+zpgZGZ7tpLIcN' \
             > ~/.ssh/known_hosts
           export GIT_SSH_COMMAND="ssh -i $HOME/.ssh/aur -o IdentitiesOnly=yes -o StrictHostKeyChecking=yes"
@@ -69,7 +69,7 @@ jobs:
           git config user.email "$GITHUB_REPOSITORY_OWNER@users.noreply.github.com"
           git add PKGBUILD .SRCINFO
           if git diff --cached --quiet; then
-            echo "AUR déjà à jour pour $TAG."
+            echo "AUR already up to date for $TAG."
           else
             git commit -q -m "${TAG#v}"
             git push origin HEAD:master

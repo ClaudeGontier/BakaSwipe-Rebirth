@@ -1,4 +1,4 @@
-// État partagé entre l'UI et Rust (lu par tous les écrans, alimenté par src/app.rs).
+// State shared between the UI and Rust (read by every screen, fed by src/app.rs).
 import { CardData } from "card.slint";
 
 export struct EntryData {
@@ -42,7 +42,7 @@ export struct FiltersData {
 }
 
 export global AppState {
-    // --- Général ---
+    // --- General ---
     in property <bool> logged-in;
     in-out property <int> tab;
     in property <string> toast;
@@ -50,12 +50,12 @@ export global AppState {
     in property <string> user-name;
     in property <bool> desktop;
     callback tab-changed(int);
-    // Android : bouton Retour sur l'écran principal
+    // Android: Back button on the main screen
     callback minimize();
-    // Une ligne de liste visible demande son affiche (ListView n'instancie que les lignes visibles)
+    // A visible list row asks for its poster (ListView only instantiates visible rows)
     callback need-image(string);
 
-    // --- Connexion ---
+    // --- Login ---
     in-out property <string> client-id;
     in property <string> auth-error;
     in property <bool> auth-busy;
@@ -77,14 +77,14 @@ export global AppState {
     callback undo();
     callback retry();
 
-    // --- Dialogues du swipe : 0 aucun, 1 note (Completed), 2 statut ---
+    // --- Swipe dialogs: 0 none, 1 score (Completed), 2 status ---
     in property <int> swipe-dialog;
     in property <string> dialog-title;
     callback confirm-completed(int);
     callback pick-status(int);
     callback cancel-dialog();
 
-    // --- Listes ---
+    // --- Lists ---
     in property <[TabData]> list-tabs;
     in-out property <int> list-tab;
     in-out property <int> list-sort;
@@ -95,7 +95,7 @@ export global AppState {
     callback refresh-library();
     callback edit-entry(int);
 
-    // --- Dialogue d'édition (statut 0..4 = Completed, Watching, Plan, On-Hold, Dropped ; 5 = retirer) ---
+    // --- Edit dialog (status 0..4 = Completed, Watching, Plan, On-Hold, Dropped; 5 = remove) ---
     in property <bool> edit-open;
     in property <string> edit-title;
     in property <bool> edit-is-skipped;
@@ -117,7 +117,7 @@ export global AppState {
     in property <[KV]> stat-genres;
     in property <[KV]> stat-decades;
 
-    // --- Réglages ---
+    // --- Settings ---
     in property <FiltersData> applied-filters;
     in property <int> max-year;
     in property <int> skipped-count;
@@ -126,7 +126,7 @@ export global AppState {
     callback logout();
     callback clear-skipped();
 
-    // Fonctions utilitaires
+    // Helpers
     pure public function status-label(s: int) -> string {
         if s == 0 { return "Completed"; }
         if s == 1 { return "Watching"; }
@@ -135,16 +135,16 @@ export global AppState {
         return "Dropped";
     }
     pure public function score-label(s: int) -> string {
-        if s == 10 { return "Chef-d'œuvre"; }
-        if s == 9 { return "Excellent"; }
-        if s == 8 { return "Très bon"; }
-        if s == 7 { return "Bon"; }
-        if s == 6 { return "Correct"; }
-        if s == 5 { return "Moyen"; }
-        if s == 4 { return "Mauvais"; }
-        if s == 3 { return "Très mauvais"; }
+        if s == 10 { return "Masterpiece"; }
+        if s == 9 { return "Great"; }
+        if s == 8 { return "Very Good"; }
+        if s == 7 { return "Good"; }
+        if s == 6 { return "Fine"; }
+        if s == 5 { return "Average"; }
+        if s == 4 { return "Bad"; }
+        if s == 3 { return "Very Bad"; }
         if s == 2 { return "Horrible"; }
-        if s == 1 { return "Catastrophique"; }
-        return "Sans note";
+        if s == 1 { return "Appalling"; }
+        return "No score";
     }
 }

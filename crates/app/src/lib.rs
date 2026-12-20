@@ -1,4 +1,4 @@
-//! BakaSwipe : UI Slint + contrôleur, partagés entre Linux (bin `bakaswipe`) et Android (crate `bakaswipe-android`).
+//! BakaSwipe: Slint UI + controller, shared between Linux (bin `bakaswipe`) and Android (crate `bakaswipe-android`).
 
 slint::include_modules!();
 
@@ -10,27 +10,27 @@ use std::path::PathBuf;
 
 pub use app::run;
 
-/// Ce qui diffère entre Linux et Android.
+/// What differs between Linux and Android.
 pub trait Platform {
-    /// `config.json` (tokens, Client ID, filtres).
+    /// `config.json` (tokens, Client ID, filters).
     fn config_path(&self) -> PathBuf;
-    /// `skipped.json` (les « Pas vu », même format que la v1).
+    /// `skipped.json` (Not watched entries, same format as v1).
     fn skipped_path(&self) -> PathBuf;
-    /// Ouvre une URL dans le navigateur.
+    /// Opens a URL in the browser.
     fn open_url(&self, url: &str) -> Result<(), String>;
-    /// Redirection OAuth reçue (`bakaswipe://oauth?...`), interrogée régulièrement.
+    /// Received OAuth redirect (`bakaswipe://oauth?...`), polled regularly.
     fn take_redirect(&self) -> Option<String>;
-    /// Ancien fichier SharedPreferences de la v1 (Android), pour la migration.
+    /// Old v1 SharedPreferences file (Android), for migration.
     fn legacy_prefs(&self) -> Option<String> {
         None
     }
-    /// Raccourcis clavier affichés, fenêtre redimensionnable…
+    /// Keyboard shortcuts shown, resizable window…
     fn desktop(&self) -> bool;
-    /// Retour sur l'écran principal (Android : app en arrière-plan, comme le fait Android 12+).
+    /// Back on the main screen (Android: app goes to the background, like Android 12+ does).
     fn minimize(&self) {}
 }
 
-/// Client ID MAL intégré au build (`MAL_CLIENT_ID=... cargo build`), sinon saisi au login.
+/// MAL Client ID baked in at build time (`MAL_CLIENT_ID=... cargo build`), otherwise entered at login.
 pub const BUILTIN_CLIENT_ID: &str = match option_env!("MAL_CLIENT_ID") {
     Some(id) => id,
     None => "",

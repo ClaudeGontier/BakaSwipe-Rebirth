@@ -1,75 +1,83 @@
 # Changelog
 
+## v2.0.1
+
+### Changes
+- **English everywhere**: the app, the docs and the AUR package are now in English
+  (score labels follow MAL's: Masterpiece, Great, Very Good…).
+- **Arch Linux**: published on the AUR as [`bakaswipe-bin`](https://aur.archlinux.org/packages/bakaswipe-bin),
+  updated automatically on every release.
+
 ## v2.0.0
 
-Réécriture complète en **Rust + Slint** : une seule base de code pour Android et, nouveau, **Linux** (Wayland natif).
+Full rewrite in **Rust + Slint**: a single codebase for Android and, new, **Linux** (native Wayland).
 
-### Nouveau
-- **Version Linux** : Wayland natif (pas de XWayland), fenêtre redimensionnable avec contenu centré,
-  raccourcis clavier (← → ↑ pour swiper, Ctrl+Z pour annuler, Échap pour fermer un dialogue).
-  Paquet AUR `bakaswipe`, ou archive avec `install.sh`. La connexion MAL revient dans l'app via `bakaswipe://`
-  (une seule instance : le lien est transmis à la fenêtre déjà ouverte).
+### New
+- **Linux version**: native Wayland (no XWayland), resizable window with centered content,
+  keyboard shortcuts (← → ↑ to swipe, Ctrl+Z to undo, Esc to close a dialog).
+  Release archive with `install.sh`. MAL sign-in comes back to the app through `bakaswipe://`
+  (single instance: the link is forwarded to the already open window).
 
-### Mise à jour depuis la v1
-- Même application Android (mise à jour par-dessus la v1, raccourci de l'écran d'accueil conservé).
-- Reprend automatiquement la connexion MAL, le Client ID, les filtres et la liste « Pas vu ».
+### Updating from v1
+- Same Android app (updates over v1, home screen shortcut kept).
+- Automatically keeps the MAL session, the Client ID, the filters and the Not watched list.
 
-### Technique
-- Rust (édition 2024), Slint 1.19 (rendu OpenGL femtovg), ureq 3 + rustls (échange de clés post-quantique),
-  serde_json, image. Plus de Kotlin, de Gradle ni de JVM à l'exécution.
-- APK construit sans Gradle (cargo-ndk, d8, aapt2, apksigner), arm64-v8a + x86_64.
-- Écritures MAL dans l'ordre sur un thread dédié, affiches chargées et décodées en arrière-plan avec cache.
-- Tests : API MAL contre un faux serveur (refresh, réessais, 429/5xx, pagination…), tirage du deck,
-  stockage, migration v1, mise en forme des listes et stats. `tools/fakemal.py` pour tester l'app sans compte.
-- CI : tests, archive Linux, APK signé, release avec PKGBUILD/SRCINFO pour l'AUR.
+### Technical
+- Rust (2024 edition), Slint 1.19 (femtovg OpenGL renderer), ureq 3 + rustls (post-quantum key exchange),
+  serde_json, image. No more Kotlin, Gradle or JVM at runtime.
+- APK built without Gradle (cargo-ndk, d8, aapt2, apksigner), arm64-v8a + x86_64.
+- MAL writes applied in order on a dedicated thread, posters loaded and decoded in the background with a cache.
+- Tests: MAL API against a fake server (refresh, retries, 429/5xx, pagination…), deck picking,
+  storage, v1 migration, list and stats formatting. `tools/fakemal.py` to test the app without an account.
+- CI: tests, Linux archive, signed APK, GitHub release.
 
 ## v1.1.0
 
-Grosse mise à jour technique : tout passe en dernière version stable, et la partie réseau est plus robuste.
+Big technical update: everything moves to the latest stable versions, and networking is more robust.
 
-### Corrections
-- **Déconnexion intempestive** : une coupure réseau (ou MAL en panne) pendant le renouvellement du token ne déconnecte plus. Seul un refus explicite du token par MAL demande de se reconnecter.
-- **« Réessayer » après un échec au démarrage** : recharge d'abord ta liste MAL. Avant, le deck pouvait proposer des animes déjà dans ta liste.
-- **Saccades au swipe gauche** : la liste « Pas vu » est maintenant écrite en arrière-plan, dans un fichier dédié et sans les synopsis (beaucoup plus léger). Migration automatique depuis l'ancien stockage.
-- **Chargement des listes** : le parsing JSON ne se fait plus sur le thread de l'interface.
+### Fixes
+- **Unexpected logouts**: a network drop (or MAL being down) while renewing the token no longer logs you out. Only an explicit token rejection by MAL asks you to sign in again.
+- **"Retry" after a startup failure**: reloads your MAL list first. Before, the deck could offer anime already in your list.
+- **Stutter on left swipe**: the Not watched list is now written in the background, to a dedicated file and without synopses (much lighter). Automatic migration from the old storage.
+- **List loading**: JSON parsing no longer happens on the UI thread.
 
-### Améliorations
-- **Réessais automatiques** : en cas d'erreur réseau, de limite de requêtes (429) ou d'erreur serveur MAL (5xx), jusqu'à 3 tentatives avec attente progressive.
-- **Filtre de formats** : si tu ne coches que des formats qui ont leur propre classement MAL (TV, film, OVA, spécial, mais pas tous), le deck pioche directement dans ces classements (triés par note) au lieu de jeter la plupart des résultats. Fini les « Aucun anime trouvé » en mode films uniquement.
-- **APK beaucoup plus léger** (~2 Mo) grâce à R8.
-- Requêtes réseau annulables : changer de filtres coupe immédiatement le chargement en cours.
+### Improvements
+- **Automatic retries**: on network errors, rate limiting (429) or MAL server errors (5xx), up to 3 attempts with increasing delays.
+- **Format filter**: if you only check formats that have their own MAL ranking (TV, movie, OVA, special, but not all of them), the deck picks directly from those rankings (sorted by score) instead of throwing away most results. No more "No anime found" in movies-only mode.
+- **Much smaller APK** (~2 MB) thanks to R8.
+- Cancellable network requests: changing filters immediately stops the current loading.
 
-### Technique
-- Gradle 9.9.4, AGP 9.5.3 (Kotlin intégré), Kotlin 2.5.0, JDK 25, compileSdk 37.2 / targetSdk 37 (Android 17).
-- Compose BOM 2026.12.00, OkHttp 5.5.1 (+ coroutines), Coil 3.7.0, coroutines 1.11.0, AndroidX à jour.
-- Catalogue de versions (`gradle/libs.versions.toml`), configuration cache Gradle.
-- Tests unitaires (API MAL contre un faux serveur, tirage du deck, stockage local), lancés par la CI.
-- CI : actions GitHub à jour (Node 24), JDK 25.
+### Technical
+- Gradle 9.9.4, AGP 9.5.3 (built-in Kotlin), Kotlin 2.5.0, JDK 25, compileSdk 37.2 / targetSdk 37 (Android 17).
+- Compose BOM 2026.12.00, OkHttp 5.5.1 (+ coroutines), Coil 3.7.0, coroutines 1.11.0, up-to-date AndroidX.
+- Version catalog (`gradle/libs.versions.toml`), Gradle configuration cache.
+- Unit tests (MAL API against a fake server, deck picking, local storage), run by the CI.
+- CI: up-to-date GitHub actions (Node 24), JDK 25.
 
 ## v1.0.3
 
-### Corrections
-- **Mises à jour impossibles (« App not installed »)** : l'APK est maintenant signé avec une clé fixe. Avant, chaque build avait une signature différente et Android refusait la mise à jour.
+### Fixes
+- **Updates impossible ("App not installed")**: the APK is now signed with a fixed key. Before, every build had a different signature and Android refused the update.
 
-> ⚠️ Pour passer à cette version, **désinstaller une dernière fois** l'ancienne. Les versions suivantes s'installeront par-dessus sans problème.
+> ⚠️ To move to this version, **uninstall the old one one last time**. Later versions will install over it without any problem.
 
 ## v1.0.2
 
-### Corrections
-- **Icône de l'app** : icône adaptive (Android 8+), le logo remplit maintenant tout le cercle au lieu d'être réduit dans un rond blanc.
+### Fixes
+- **App icon**: adaptive icon (Android 8+), the logo now fills the whole circle instead of being shrunk inside a white circle.
 
 ## v1.0.1
 
-### Corrections
-- **Listes → « Pas vu (retirer de MAL) »** : l'anime est maintenant ajouté aux « Pas vu » locaux, il ne revient plus dans le deck.
-- **Passer un « Pas vu » à un statut MAL** : l'entrée n'est retirée des « Pas vu » qu'après la réussite de l'écriture MAL (plus de perte si l'appel échoue).
-- **Annuler (↶) puis échec MAL** : plus de carte en double dans le deck.
-- **Session expirée intempestive** : le renouvellement du token est synchronisé, deux requêtes simultanées ne se déconnectent plus mutuellement.
-- **Déconnexion** : l'indicateur de chargement du deck est bien réinitialisé.
-- **Swipe** : la taille de la carte est relue à chaque geste (seuils corrects après une rotation).
+### Fixes
+- **Lists → "Not watched (remove from MAL)"**: the anime is now added to the local Not watched list, so it no longer comes back in the deck.
+- **Moving a Not watched entry to a MAL status**: the entry is only removed from Not watched once the MAL write succeeds (no more loss if the call fails).
+- **Undo (↶) then MAL failure**: no more duplicate card in the deck.
+- **Unexpected session expiry**: token renewal is synchronized, two simultaneous requests no longer log each other out.
+- **Logout**: the deck loading indicator is properly reset.
+- **Swipe**: the card size is re-read on every gesture (correct thresholds after a rotation).
 
-### Sécurité
-- `allowBackup` désactivé : les tokens MAL ne partent plus dans la sauvegarde Google.
+### Security
+- `allowBackup` disabled: MAL tokens no longer end up in the Google backup.
 
 ## v1.0.0
-- Première version.
+- First release.

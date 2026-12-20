@@ -1,4 +1,4 @@
-//! Tirage semi-aléatoire du deck (logique pure, testable sans réseau).
+//! Semi-random deck picking (pure logic, testable without network).
 
 use crate::model::{Anime, DeckMode, Filters};
 use crate::rng::Rng;
@@ -6,7 +6,7 @@ use std::collections::HashMap;
 
 pub const PAGE: u32 = 50;
 pub const SEASONS: [&str; 4] = ["winter", "spring", "summer", "fall"];
-/// Formats qui ont leur propre classement MAL (`ona` et `music` n'en ont pas).
+/// Formats that have their own MAL ranking (`ona` and `music` don't).
 pub const RANKED_TYPES: [&str; 4] = ["movie", "ova", "special", "tv"];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -31,13 +31,13 @@ pub fn season_limit(mode: DeckMode) -> u32 {
     }
 }
 
-/// Choisit la prochaine requête.
-/// - Filtre d'années : saison aléatoire dans l'intervalle, triée par popularité.
-/// - Sinon, si seuls certains formats « classés » sont cochés (sous-ensemble strict) : classement
-///   de l'un de ces formats (trié par note), pour ne pas jeter 90 % du classement global.
-/// - Sinon : classement par popularité.
+/// Picks the next request.
+/// - Year filter: random season within the range, sorted by popularity.
+/// - Otherwise, if only some "ranked" formats are checked (strict subset): ranking of one of
+///   those formats (sorted by score), so as not to throw away 90% of the global ranking.
+/// - Otherwise: popularity ranking.
 ///
-/// `caps` = fin de classement connue par type (offset au-delà duquel MAL ne renvoie plus rien).
+/// `caps` = known end of ranking per type (offset beyond which MAL returns nothing).
 pub fn plan(f: &Filters, rng: &mut Rng, caps: &HashMap<String, u32>) -> DeckQuery {
     if f.year_filter {
         let (lo, hi) = f.years();
@@ -47,7 +47,7 @@ pub fn plan(f: &Filters, rng: &mut Rng, caps: &HashMap<String, u32>) -> DeckQuer
             limit: season_limit(f.mode),
         };
     }
-    let types: Vec<&str> = f.media_types.iter().map(String::as_str).collect(); // BTreeSet => trié
+    let types: Vec<&str> = f.media_types.iter().map(String::as_str).collect(); // BTreeSet => sorted
     let kind =
         if !types.is_empty() && types.iter().all(|t| RANKED_TYPES.contains(t)) && types.len() < RANKED_TYPES.len() {
             (*rng.pick(&types).unwrap()).to_owned()
@@ -59,13 +59,13 @@ pub fn plan(f: &Filters, rng: &mut Rng, caps: &HashMap<String, u32>) -> DeckQuer
     DeckQuery::Ranking { kind, offset, limit: PAGE }
 }
 
-/// Fin de classement détectée : une page incomplète signifie qu'il n'y a rien au-delà.
+/// End of ranking detected: an incomplete page means there is nothing beyond it.
 pub fn cap_after(offset: u32, limit: u32, received: usize) -> Option<u32> {
     let received = received as u32;
     (received < limit).then_some(offset + received)
 }
 
-/// Animes du lot qui peuvent entrer dans le deck (sans doublons, dans l'ordre du lot).
+/// Anime from the batch that may enter the deck (no duplicates, in batch order).
 pub fn fresh(batch: Vec<Anime>, f: &Filters, excluded: impl Fn(u32) -> bool) -> Vec<Anime> {
     let (lo, hi) = f.years();
     let mut seen = std::collections::HashSet::new();
@@ -116,12 +116,12 @@ mod tests {
                 assert_eq!(limit, PAGE);
                 (kind, offset)
             }
-            other => panic!("attendu un classement : {other:?}"),
+            other => panic!("expected a ranking: {other:?}"),
         }
     }
 
     #[test]
-    fn sans_filtre_popularite() {
+    fn no_filter_popularity() {
         let f = Filters { mode: DeckMode::Popular, ..filters() };
         for seed in 0..200 {
             let (kind, off) = ranking(plan(&f, &mut Rng::seeded(seed), &HashMap::new()));
@@ -131,7 +131,7 @@ mod tests {
     }
 
     #[test]
-    fn profondeur_selon_mode() {
+    fn depth_by_mode() {
         let f = Filters { mode: DeckMode::Random, ..filters() };
         let mut rng = Rng::seeded(7);
         let offs: Vec<u32> = (0..500).map(|_| ranking(plan(&f, &mut rng, &HashMap::new())).1).collect();
@@ -140,7 +140,7 @@ mod tests {
     }
 
     #[test]
-    fn formats_classes() {
+    fn ranked_formats() {
         let f = Filters { media_types: types(&["movie"]), ..filters() };
         assert_eq!(ranking(plan(&f, &mut Rng::seeded(1), &HashMap::new())).0, "movie");
 
@@ -156,7 +156,7 @@ mod tests {
     }
 
     #[test]
-    fn respecte_fin_de_classement() {
+    fn respects_ranking_end() {
         let f = Filters { mode: DeckMode::Random, media_types: types(&["special"]), ..filters() };
         let caps = HashMap::from([("special".to_string(), 1234)]);
         let mut rng = Rng::seeded(9);
@@ -168,15 +168,15 @@ mod tests {
     }
 
     #[test]
-    fn fin_de_classement() {
+    fn ranking_end() {
         assert_eq!(cap_after(4000, PAGE, 50), None);
         assert_eq!(cap_after(4000, PAGE, 20), Some(4020));
         assert_eq!(cap_after(4000, PAGE, 0), Some(4000));
     }
 
     #[test]
-    fn saison_dans_intervalle() {
-        // Intervalle inversé : normalisé
+    fn season_in_range() {
+        // Reversed range: normalized
         let f = Filters { year_filter: true, year_min: 1998, year_max: 1995, ..filters() };
         let mut rng = Rng::seeded(11);
         for _ in 0..200 {
@@ -192,7 +192,7 @@ mod tests {
     }
 
     #[test]
-    fn filtrage_du_lot() {
+    fn batch_filtering() {
         let f = Filters {
             year_filter: true,
             year_min: 2000,
@@ -202,12 +202,12 @@ mod tests {
         };
         let batch = vec![
             anime(1, "tv", Some(2010)),
-            anime(1, "tv", Some(2010)),  // doublon
-            anime(2, "ova", Some(2005)), // format exclu
-            anime(3, "tv", Some(1999)),  // trop vieux
-            anime(4, "tv", None),        // année inconnue
+            anime(1, "tv", Some(2010)),  // duplicate
+            anime(2, "ova", Some(2005)), // excluded format
+            anime(3, "tv", Some(1999)),  // too old
+            anime(4, "tv", None),        // unknown year
             anime(5, "movie", Some(2000)),
-            anime(6, "tv", Some(2005)), // exclu
+            anime(6, "tv", Some(2005)), // excluded
         ];
         let ids: Vec<u32> = fresh(batch, &f, |id| id == 6).iter().map(|a| a.id).collect();
         assert_eq!(ids, [1, 5]);

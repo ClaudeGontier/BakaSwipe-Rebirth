@@ -1,10 +1,10 @@
 name: Build
 
-# - Push sur n'importe quelle branche : tests + APK + archive Linux en artifacts.
-# - Push sur main avec une version (Cargo.toml) sans tag vX.Y.Z existant : + release vX.Y.Z.
-# - Push d'un tag vX.Y.Z, ou lancement manuel avec release=vX.Y.Z : + release.
-# La release contient l'APK, l'archive Linux et la section du CHANGELOG en description ;
-# puis aur.yml publie bakaswipe-bin sur l'AUR (si le secret AUR_SSH_KEY existe).
+# - Push to any branch: tests + APK + Linux archive as artifacts.
+# - Push to main with a version (Cargo.toml) that has no vX.Y.Z tag yet: + release vX.Y.Z.
+# - Push of a vX.Y.Z tag, or manual run with release=vX.Y.Z: + release.
+# The release holds the APK, the Linux archive and the CHANGELOG section as description;
+# then aur.yml publishes bakaswipe-bin to the AUR (if the AUR_SSH_KEY secret exists).
 on:
   push:
     branches: ['**']
@@ -12,7 +12,7 @@ on:
   workflow_dispatch:
     inputs:
       release:
-        description: 'Tag de release (ex. v2.0.1), vide = build seul'
+        description: 'Release tag (e.g. v2.0.1), empty = build only'
         required: false
 
 permissions:
@@ -36,7 +36,7 @@ jobs:
       tag: ${{ steps.meta.outputs.tag }}
     steps:
       - uses: actions/checkout@v7
-      - name: Version et tag de release
+      - name: Version and release tag
         id: meta
         env:
           INPUT_RELEASE: ${{ github.event.inputs.release }}
@@ -50,13 +50,13 @@ jobs:
             tag="$INPUT_RELEASE"
           elif [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/main ]; then
             if git ls-remote --exit-code --tags origin "refs/tags/v$version" >/dev/null; then
-              echo "Tag v$version déjà existant : pas de release (bumper la version de Cargo.toml pour en créer une)."
+              echo "Tag v$version already exists: no release (bump the version in Cargo.toml to create one)."
             else
               tag="v$version"
             fi
           fi
           if [ -n "$tag" ] && [ "$tag" != "v$version" ]; then
-            echo "::error::Tag $tag différent de la version ($version) de Cargo.toml"
+            echo "::error::Tag $tag differs from the Cargo.toml version ($version)"
             exit 1
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
@@ -66,7 +66,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - name: Dépendances système
+      - name: System dependencies
         run: sudo apt-get update -q && sudo apt-get install -y -q libfontconfig-dev libxkbcommon-dev libwayland-dev
       - name: Rust stable
         run: rustup update stable --no-self-update && rustup default stable
@@ -99,14 +99,14 @@ jobs:
         with:
           distribution: temurin
           java-version: 25
-      - name: Rust stable + cibles Android
+      - name: Rust stable + Android targets
         run: |
           rustup update stable --no-self-update && rustup default stable
           rustup target add aarch64-linux-android x86_64-linux-android
       - uses: Swatinem/rust-cache@v2
       - name: cargo-ndk
         run: cargo install cargo-ndk --locked --version 4.1.2
-      - name: SDK Android
+      - name: Android SDK
         run: |
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install \
@@ -120,10 +120,10 @@ jobs:
         run: |
           if [ -z "$KEYSTORE_B64" ]; then
             if [ -n "$RELEASE_TAG" ]; then
-              echo "::error::Secret SIGNING_KEYSTORE_B64 absent : release refusée (clé debug = mises à jour impossibles)."
+              echo "::error::SIGNING_KEYSTORE_B64 secret missing: release refused (debug key = no updates possible)."
               exit 1
             fi
-            echo "::warning::Pas de keystore : APK signé avec la clé debug jetable."
+            echo "::warning::No keystore: APK signed with a throwaway debug key."
             exit 0
           fi
           echo "$KEYSTORE_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
@@ -159,7 +159,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.meta.outputs.tag }}
         run: |
-          # Section "## vX.Y.Z" du CHANGELOG, jusqu'à la section suivante
+          # "## vX.Y.Z" section of the CHANGELOG, up to the next section
           awk -v h="## $TAG" '$0==h{f=1;next} /^## /{f=0} f' CHANGELOG.md > notes.md
           [ -s notes.md ] || echo "BakaSwipe $TAG" > notes.md
           if gh release view "$TAG" >/dev/null 2>&1; then

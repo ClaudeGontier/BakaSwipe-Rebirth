@@ -1,11 +1,11 @@
-//! Client MyAnimeList API v2 (bloquant, ureq + rustls).
+//! MyAnimeList API v2 client (blocking, ureq + rustls).
 //!
-//! - 401 => un seul refresh (sérialisé : MAL fait tourner le refresh token), puis on rejoue.
-//! - Refresh refusé par MAL (4xx) => [`MalError::AuthExpired`] : seule cause de déconnexion.
-//!   Une erreur réseau ou un 5xx pendant le refresh ne déconnecte pas.
-//! - 429 / 5xx / erreurs réseau => réessais avec backoff exponentiel (Retry-After respecté).
-//!   Les écritures sur my_list_status (PATCH à valeurs absolues, DELETE) sont idempotentes donc
-//!   réessayables ; les POST du endpoint token ne le sont pas.
+//! - 401 => a single refresh (serialized: MAL rotates the refresh token), then the request is replayed.
+//! - Refresh rejected by MAL (4xx) => [`MalError::AuthExpired`]: the only cause of logout.
+//!   A network error or a 5xx during the refresh does not log out.
+//! - 429 / 5xx / network errors => retries with exponential backoff (Retry-After honored).
+//!   Writes to my_list_status (PATCH with absolute values, DELETE) are idempotent, hence
+//!   retryable; POSTs to the token endpoint are not.
 
 use crate::model::{Anime, ListEntry, MalStatus};
 use serde_json::Value;
@@ -23,25 +23,25 @@ const MAX_BODY: u64 = 64 * 1024 * 1024;
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum MalError {
-    /// Réponse HTTP non 2xx (après réessais éventuels).
+    /// Non-2xx HTTP response (after any retries).
     Http { code: u16, body: String },
-    /// Session expirée pour de bon : il faut se reconnecter.
+    /// Session expired for good: the user must sign in again.
     AuthExpired,
-    /// Pas de réseau, timeout, TLS…
+    /// No network, timeout, TLS…
     Network(String),
-    /// Réponse illisible.
+    /// Unreadable response.
     Parse(String),
-    /// Erreur locale (state OAuth invalide…).
+    /// Local error (invalid OAuth state…).
     Local(String),
 }
 
 impl fmt::Display for MalError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            MalError::Http { code, body } => write!(f, "MAL HTTP {code} : {body}"),
-            MalError::AuthExpired => f.write_str("Session expirée, reconnecte-toi"),
-            MalError::Network(e) => write!(f, "Pas de connexion à MAL ({e}), réessaie"),
-            MalError::Parse(e) => write!(f, "Réponse MAL illisible : {e}"),
+            MalError::Http { code, body } => write!(f, "MAL HTTP {code}: {body}"),
+            MalError::AuthExpired => f.write_str("Session expired, please sign in again"),
+            MalError::Network(e) => write!(f, "Can't reach MAL ({e}), try again"),
+            MalError::Parse(e) => write!(f, "Unreadable MAL response: {e}"),
             MalError::Local(e) => f.write_str(e),
         }
     }
@@ -51,14 +51,14 @@ impl std::error::Error for MalError {}
 
 pub type Result<T> = std::result::Result<T, MalError>;
 
-/// Où le client lit/écrit les tokens (fichier de config en prod, mémoire dans les tests).
+/// Where the client reads/writes tokens (config file in production, memory in tests).
 pub trait TokenStore: Send + Sync {
-    /// (access token, refresh token), chaînes vides si absents.
+    /// (access token, refresh token), empty strings if missing.
     fn tokens(&self) -> (String, String);
     fn save_tokens(&self, access: &str, refresh: &str);
 }
 
-/// Encodage « pourcent » (RFC 3986, caractères non réservés conservés).
+/// Percent-encoding (RFC 3986, unreserved characters kept).
 pub fn url_encode(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for b in s.bytes() {
@@ -71,7 +71,7 @@ pub fn url_encode(s: &str) -> String {
     out
 }
 
-/// Paramètres d'une URL (pour lire le retour OAuth `bakaswipe://oauth?code=…&state=…`).
+/// URL parameters (to read the OAuth redirect `bakaswipe://oauth?code=…&state=…`).
 pub fn query_param(url: &str, key: &str) -> Option<String> {
     let query = url.split_once('?')?.1.split('#').next().unwrap_or_default();
     query.split('&').find_map(|kv| {
@@ -103,7 +103,7 @@ fn url_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
-/// URL d'autorisation MAL (PKCE `plain`, seul mode supporté par MAL : challenge = verifier).
+/// MAL authorization URL (PKCE `plain`, the only mode MAL supports: challenge = verifier).
 pub fn auth_url(oauth_base: &str, client_id: &str, verifier: &str, state: &str) -> String {
     format!(
         "{oauth_base}/authorize?response_type=code&client_id={}&code_challenge={}&code_challenge_method=plain&state={}&redirect_uri={}",
@@ -172,7 +172,7 @@ impl MalApi {
         let access = j
             .get("access_token")
             .and_then(Value::as_str)
-            .ok_or_else(|| MalError::Parse("access_token manquant".into()))?;
+            .ok_or_else(|| MalError::Parse("missing access_token".into()))?;
         let refresh = match j.get("refresh_token").and_then(Value::as_str) {
             Some(r) => r.to_owned(),
             None => self.tokens.tokens().1,
@@ -181,7 +181,7 @@ impl MalApi {
         Ok(())
     }
 
-    /// Sérialisé ; si le token a changé pendant l'attente, un autre thread l'a déjà renouvelé.
+    /// Serialized; if the token changed while waiting, another thread already renewed it.
     fn refresh(&self, expired: &str) -> Result<()> {
         let _guard = self.refresh_lock.lock().unwrap_or_else(|p| p.into_inner());
         let (access, refresh) = self.tokens.tokens();
@@ -197,7 +197,7 @@ impl MalApi {
             ("grant_type", "refresh_token"),
             ("refresh_token", refresh.as_str()),
         ]) {
-            // 400/401 = refresh token invalide ou expiré. 429/5xx = MAL en carafe : pas une raison de déconnecter.
+            // 400/401 = invalid or expired refresh token. 429/5xx = MAL is down: no reason to log out.
             Err(MalError::Http { code, .. }) if (400..500).contains(&code) && code != 429 => Err(MalError::AuthExpired),
             other => other,
         }
@@ -238,7 +238,7 @@ impl MalApi {
         self.base_backoff * (1 << (attempt - 1).min(8))
     }
 
-    /// Requête authentifiée, avec refresh auto sur 401.
+    /// Authenticated request, with automatic refresh on 401.
     fn call(&self, send: &dyn Fn(&str) -> std::result::Result<Resp, ureq::Error>) -> Result<String> {
         let token = self.tokens.tokens().0;
         if token.is_empty() {
@@ -252,7 +252,7 @@ impl MalApi {
         self.refresh(&token)?;
         let bearer = format!("Bearer {}", self.tokens.tokens().0);
         match self.execute(true, &|| send(&bearer)) {
-            // Toujours 401 avec un token tout neuf : la session n'est plus valide.
+            // Still 401 with a brand-new token: the session is no longer valid.
             Err(MalError::Http { code: 401, .. }) => Err(MalError::AuthExpired),
             other => other,
         }
@@ -275,7 +275,7 @@ impl MalApi {
         Ok(j.get("name").and_then(Value::as_str).unwrap_or_default().to_owned())
     }
 
-    /// `kind` : all, bypopularity, tv, ova, movie, special…
+    /// `kind`: all, bypopularity, tv, ova, movie, special…
     pub fn ranking(&self, kind: &str, limit: u32, offset: u32, nsfw: bool) -> Result<Vec<Anime>> {
         let (limit, offset) = (limit.to_string(), offset.to_string());
         let url = self.url(
@@ -291,7 +291,7 @@ impl MalApi {
         Ok(parse_nodes(&self.get_json(&url)?))
     }
 
-    /// Saison triée par nombre de membres => les premiers résultats sont les plus populaires.
+    /// Season sorted by member count => the first results are the most popular.
     pub fn season(&self, year: i32, season: &str, limit: u32, nsfw: bool) -> Result<Vec<Anime>> {
         let limit = limit.to_string();
         let url = self.url(
@@ -301,7 +301,7 @@ impl MalApi {
         Ok(parse_nodes(&self.get_json(&url)?))
     }
 
-    /// Liste complète de l'utilisateur (pagination suivie automatiquement).
+    /// The user's full list (pagination followed automatically).
     pub fn my_list(&self, full: bool) -> Result<Vec<ListEntry>> {
         let fields = if full { format!("list_status,{FIELDS}") } else { "list_status".to_owned() };
         let mut next =
@@ -349,7 +349,7 @@ impl MalApi {
         Ok(())
     }
 
-    /// « Pas vu » = aucun statut sur MAL => suppression de l'entrée. 404 = déjà absent, OK.
+    /// "Not watched" = no status on MAL => entry deletion. 404 = already gone, OK.
     pub fn delete_status(&self, id: u32) -> Result<()> {
         let url = format!("{}/anime/{id}/my_list_status", self.api_base);
         match self.call(&|auth| self.agent.delete(&url).header("Authorization", auth).call()) {
@@ -380,29 +380,29 @@ mod tests {
     use super::*;
 
     #[test]
-    fn encodage_url() {
+    fn url_encoding() {
         assert_eq!(url_encode("bakaswipe://oauth"), "bakaswipe%3A%2F%2Foauth");
         assert_eq!(url_encode("aZ09-._~"), "aZ09-._~");
         assert_eq!(url_encode("é"), "%C3%A9");
     }
 
     #[test]
-    fn lecture_du_retour_oauth() {
+    fn parses_oauth_redirect() {
         let u = "bakaswipe://oauth?code=abc%2Fdef&state=xy~z#frag";
         assert_eq!(query_param(u, "code").as_deref(), Some("abc/def"));
         assert_eq!(query_param(u, "state").as_deref(), Some("xy~z"));
         assert_eq!(query_param(u, "error"), None);
         assert_eq!(
-            query_param("bakaswipe://oauth?error=access_denied&error_description=Non+merci", "error_description")
+            query_param("bakaswipe://oauth?error=access_denied&error_description=No+thanks", "error_description")
                 .as_deref(),
-            Some("Non merci")
+            Some("No thanks")
         );
         assert_eq!(query_param("bakaswipe://oauth", "code"), None);
         assert_eq!(query_param("x://y?a=%", "a").as_deref(), Some("%"));
     }
 
     #[test]
-    fn url_autorisation() {
+    fn authorization_url() {
         let u = auth_url("https://mal/oauth2", "cid", "ver~1", "st");
         assert!(u.starts_with("https://mal/oauth2/authorize?response_type=code&client_id=cid"));
         assert_eq!(query_param(&u, "code_challenge").as_deref(), Some("ver~1"));

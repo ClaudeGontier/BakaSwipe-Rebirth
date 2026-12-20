@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
-"""Faux serveur MAL pour tester l'app sans compte (dev uniquement).
+"""Fake MAL server to test the app without an account (dev only).
 
     python3 tools/fakemal.py [port]
     BAKASWIPE_API_BASE=http://127.0.0.1:8765/v2 BAKASWIPE_OAUTH_BASE=http://127.0.0.1:8765/v1/oauth2 bakaswipe
 
-Catalogue généré (graine fixe), liste utilisateur en mémoire, affiches générées (Pillow si dispo).
+Generated catalog (fixed seed), in-memory user list, generated posters (Pillow if available).
 """
 import io
 import json
@@ -15,7 +15,7 @@ import urllib.parse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 PORT = int(sys.argv[1]) if len(sys.argv) > 1 else 8765
-# URL vue par l'app (émulateur Android : http://10.0.2.2:8765)
+# URL as seen by the app (Android emulator: adb reverse tcp:8765 tcp:8765, then 127.0.0.1)
 BASE = os.environ.get("FAKEMAL_PUBLIC", f"http://127.0.0.1:{PORT}")
 rnd = random.Random(42)
 
@@ -46,7 +46,7 @@ for i in range(1, 601):
         "genres": [{"id": j, "name": g} for j, g in enumerate(rnd.sample(GENRES, rnd.randint(1, 4)))],
         "num_episodes": 1 if t == "movie" else rnd.choice([0, 12, 13, 24, 26, 50]),
         "media_type": t,
-        "synopsis": " ".join(["Un récit d'aventure et d'amitié où rien ne se passe comme prévu."] * rnd.randint(1, 6)),
+        "synopsis": " ".join(["A tale of adventure and friendship where nothing goes as planned."] * rnd.randint(1, 6)),
         "studios": [{"id": 1, "name": rnd.choice(STUDIOS)}],
     })
 BY_ID = {a["id"]: a for a in CATALOGUE}
@@ -119,14 +119,14 @@ class H(BaseHTTPRequestHandler):
             img = poster(int(p[5:].split(".")[0]), q.get("s") == "m")
             return self.send(200, img, "image/jpeg") if img else self.send(404, b"", "text/plain")
         if p == "/v1/oauth2/authorize":
-            # Connexion acceptée d'office : redirection vers l'app
+            # Sign-in accepted right away: redirect to the app
             self.send_response(302)
             self.send_header("Location", f"{q.get('redirect_uri', 'bakaswipe://oauth')}?code=fake&state={q.get('state', '')}")
             self.send_header("Content-Length", "0")
             self.end_headers()
             return
         if p == "/v2/users/@me":
-            return self.send(200, {"id": 1, "name": "Testeur"})
+            return self.send(200, {"id": 1, "name": "Tester"})
         if p == "/v2/users/@me/animelist":
             data = [{"node": node(BY_ID[i]), "list_status": s} for i, s in LIST.items()]
             return self.send(200, {"data": data, "paging": {}})
@@ -163,5 +163,5 @@ class H(BaseHTTPRequestHandler):
 
 
 if __name__ == "__main__":
-    print(f"fakemal sur {BASE}", flush=True)
+    print(f"fakemal on {BASE}", flush=True)
     ThreadingHTTPServer((os.environ.get("FAKEMAL_BIND", "127.0.0.1"), PORT), H).serve_forever()

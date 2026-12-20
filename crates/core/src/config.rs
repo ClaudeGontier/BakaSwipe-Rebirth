@@ -1,5 +1,5 @@
-//! Configuration persistée : Client ID, tokens, PKCE en cours, filtres.
-//! Fichier JSON écrit atomiquement (temp + rename) avec les droits 0600 (il contient les tokens).
+//! Persisted configuration: Client ID, tokens, pending PKCE, filters.
+//! JSON file written atomically (temp + rename) with 0600 permissions (it holds the tokens).
 
 use crate::mal::TokenStore;
 use crate::model::{DeckMode, Filters};
@@ -53,7 +53,7 @@ impl Config {
         })
     }
 
-    /// Lecture tolérante : champ absent ou invalide => valeur par défaut.
+    /// Lenient parsing: missing or invalid field => default value.
     pub fn from_json(v: &Value, year_max: i32) -> Config {
         let d = Config::new(year_max);
         let s = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or_default().to_owned();
@@ -87,7 +87,7 @@ impl Config {
     }
 }
 
-/// Écrit `bytes` dans `path` de façon atomique, droits 0600.
+/// Writes `bytes` to `path` atomically, with 0600 permissions.
 pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     use std::io::Write;
     use std::os::unix::fs::OpenOptionsExt;
@@ -103,14 +103,14 @@ pub fn write_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     std::fs::rename(&tmp, path)
 }
 
-/// Config partagée entre threads, sauvegardée à chaque modification.
+/// Config shared between threads, saved on every change.
 pub struct ConfigStore {
     path: PathBuf,
     inner: Mutex<Config>,
 }
 
 impl ConfigStore {
-    /// Charge le fichier s'il existe, sinon `fallback` (ex. migration depuis la v1), sinon défauts.
+    /// Loads the file if it exists, otherwise `fallback` (e.g. migration from v1), otherwise defaults.
     pub fn open(path: PathBuf, year_max: i32, fallback: impl FnOnce() -> Option<Config>) -> ConfigStore {
         let loaded = std::fs::read_to_string(&path)
             .ok()
@@ -135,7 +135,7 @@ impl ConfigStore {
         self.lock().clone()
     }
 
-    /// Modifie puis sauvegarde.
+    /// Modifies, then saves.
     pub fn update<R>(&self, f: impl FnOnce(&mut Config) -> R) -> R {
         let (r, snapshot) = {
             let mut c = self.lock();
@@ -153,7 +153,7 @@ impl ConfigStore {
 
     fn write(&self, v: &Value) {
         if let Err(e) = write_atomic(&self.path, v.to_string().as_bytes()) {
-            eprintln!("bakaswipe: écriture de {} impossible : {e}", self.path.display());
+            eprintln!("bakaswipe: can't write {}: {e}", self.path.display());
         }
     }
 
@@ -187,7 +187,7 @@ mod tests {
     }
 
     #[test]
-    fn aller_retour_json() {
+    fn json_roundtrip() {
         let mut c = Config::new(2026);
         c.client_id = "cid".into();
         c.access_token = "AT".into();
@@ -200,28 +200,28 @@ mod tests {
     }
 
     #[test]
-    fn lecture_tolerante() {
+    fn lenient_parsing() {
         let c = Config::from_json(&json!({"client_id": 3, "filters": {"mode": "NOPE", "types": []}}), 2030);
         assert_eq!(c, Config::new(2030));
     }
 
     #[test]
-    fn store_persiste_en_0600() {
+    fn store_persists_with_0600() {
         use std::os::unix::fs::PermissionsExt;
         let dir = tmpdir("cfg");
         let path = dir.join("sub/config.json");
         let s = ConfigStore::open(path.clone(), 2026, || None);
-        assert!(!path.exists(), "rien d'écrit tant que rien ne change");
+        assert!(!path.exists(), "nothing written as long as nothing changes");
         s.save_tokens("A", "R");
         assert_eq!(s.tokens(), ("A".into(), "R".into()));
         assert_eq!(std::fs::metadata(&path).unwrap().permissions().mode() & 0o777, 0o600);
-        let again = ConfigStore::open(path, 2026, || panic!("pas de migration si le fichier existe"));
+        let again = ConfigStore::open(path, 2026, || panic!("no migration if the file exists"));
         assert_eq!(again.get().access_token, "A");
         let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]
-    fn migration_ecrite_une_fois() {
+    fn migration_written_once() {
         let dir = tmpdir("mig");
         let path = dir.join("config.json");
         let s = ConfigStore::open(path.clone(), 2026, || {

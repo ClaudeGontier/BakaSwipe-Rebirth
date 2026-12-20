@@ -1,5 +1,5 @@
-//! Contrôleur : état de l'app sur le thread UI, réseau sur des threads, résultats renvoyés via
-//! `slint::invoke_from_event_loop`. Les écritures MAL passent par un seul thread (ordre garanti).
+//! Controller: app state lives on the UI thread, network calls run on threads, results come back via
+//! `slint::invoke_from_event_loop`. MAL writes go through a single thread (ordering guaranteed).
 
 use std::cell::{Cell, RefCell};
 use std::collections::{HashMap, HashSet};
@@ -31,12 +31,12 @@ fn with_app(f: impl FnOnce(&Rc<App>)) {
     }
 }
 
-/// Exécute `f` sur le thread UI (depuis n'importe quel thread).
+/// Runs `f` on the UI thread (from any thread).
 fn post(f: impl FnOnce(&Rc<App>) + Send + 'static) {
     let _ = slint::invoke_from_event_loop(move || with_app(f));
 }
 
-/// `work` sur un thread, puis `done` sur le thread UI.
+/// `work` on a thread, then `done` on the UI thread.
 fn bg<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static, done: impl FnOnce(&Rc<App>, T) + Send + 'static) {
     std::thread::spawn(move || {
         let r = work();
@@ -55,22 +55,22 @@ struct State {
     filters: Filters,
     rng: Rng,
     deck: Vec<Anime>,
-    /// Incrémenté à chaque changement de filtres / déconnexion : les lots en vol sont ignorés.
+    /// Bumped on every filter change / logout: in-flight batches are ignored.
     fill_gen: u64,
     filling: bool,
     fill_attempts: u32,
-    /// Fin de classement connue par type (cf. deck::plan).
+    /// Known end of ranking per type (see deck::plan).
     caps: HashMap<String, u32>,
     listed: HashSet<u32>,
     seen: HashSet<u32>,
     skipped: Vec<Anime>,
     skipped_ids: HashSet<u32>,
-    /// Dernier swipe (None = « Pas vu »), pour ↶.
+    /// Last swipe (None = "Not watched"), for undo.
     last: Option<(Anime, Option<MalStatus>)>,
     user_name: Option<String>,
     library: Option<Vec<ListEntry>>,
     library_loading: bool,
-    /// Carte sous le dialogue note / statut.
+    /// Card under the score / status dialog.
     pending: Option<Anime>,
     editing: Option<ListEntry>,
     top_id: Option<u32>,
@@ -85,7 +85,7 @@ pub struct App {
     skipped_store: SkippedStore,
     images: Images,
     writer: mpsc::Sender<Job>,
-    /// Incrémenté à la déconnexion : les réponses d'avant sont ignorées.
+    /// Bumped on logout: earlier responses are ignored.
     session: Cell<u64>,
     st: RefCell<State>,
     top_model: RefCell<Rc<VecModel<CardData>>>,
@@ -120,7 +120,7 @@ impl App {
             if id.trim().is_empty() { BUILTIN_CLIENT_ID.to_owned() } else { id }
         });
         let mut api = MalApi::new(cfg.clone(), client_id);
-        // Tests (tools/fakemal.py) : à l'exécution, ou figé au build pour Android
+        // Tests (tools/fakemal.py): at runtime, or baked in at build time for Android
         if let Some(b) = std::env::var("BAKASWIPE_API_BASE").ok().or(option_env!("BAKASWIPE_API_BASE").map(Into::into))
         {
             api.api_base = b;
@@ -233,7 +233,7 @@ impl App {
         });
     }
 
-    /// Message lisible, ou None si l'erreur a été traitée (session expirée => déconnexion).
+    /// Readable message, or None if the error was handled (expired session => logout).
     fn describe(self: &Rc<Self>, e: MalError) -> Option<String> {
         if e == MalError::AuthExpired {
             self.logout();
@@ -243,7 +243,7 @@ impl App {
         Some(view::short(&e.to_string()))
     }
 
-    /// Écriture MAL, exécutée dans l'ordre sur le thread d'écriture.
+    /// MAL write, run in order on the writer thread.
     fn write<T: Send + 'static>(
         &self,
         work: impl FnOnce() -> T + Send + 'static,
@@ -255,18 +255,18 @@ impl App {
         }));
     }
 
-    // ================= Connexion =================
+    // ================= Login =================
 
     fn login(self: &Rc<Self>, client_id: &str) {
         let cid = client_id.trim().to_owned();
         if cid.is_empty() {
-            self.with_ui(|_, g| g.set_auth_error("Renseigne ton Client ID MAL".into()));
+            self.with_ui(|_, g| g.set_auth_error("Enter your MAL Client ID".into()));
             return;
         }
         let (verifier, state) = match (rng::secure_string(128), rng::secure_string(24)) {
             (Ok(v), Ok(s)) => (v, s),
             _ => {
-                self.with_ui(|_, g| g.set_auth_error("Aléa système indisponible".into()));
+                self.with_ui(|_, g| g.set_auth_error("System randomness unavailable".into()));
                 return;
             }
         };
@@ -278,7 +278,7 @@ impl App {
         });
         let err = match self.platform.open_url(&url) {
             Ok(()) => String::new(),
-            Err(e) => format!("Impossible d'ouvrir le navigateur : {e}"),
+            Err(e) => format!("Couldn't open the browser: {e}"),
         };
         self.with_ui(|_, g| g.set_auth_error(err.into()));
     }
@@ -290,13 +290,13 @@ impl App {
         let Some(code) = mal::query_param(url, "code") else {
             let msg = mal::query_param(url, "error_description")
                 .or_else(|| mal::query_param(url, "error"))
-                .unwrap_or_else(|| "Connexion annulée".into());
+                .unwrap_or_else(|| "Sign-in cancelled".into());
             self.with_ui(|_, g| g.set_auth_error(msg.into()));
             return;
         };
         let c = self.cfg.get();
         if c.pkce_verifier.is_empty() || mal::query_param(url, "state").as_deref() != Some(c.pkce_state.as_str()) {
-            self.with_ui(|_, g| g.set_auth_error("Réponse de connexion inattendue, recommence".into()));
+            self.with_ui(|_, g| g.set_auth_error("Unexpected sign-in response, please try again".into()));
             return;
         }
         self.with_ui(|_, g| {
@@ -499,7 +499,7 @@ impl App {
         self.with_ui(|_, g| {
             g.set_deck_loading(false);
             if empty {
-                g.set_deck_error("Aucun anime trouvé avec ces filtres, élargis-les un peu 🤷".into());
+                g.set_deck_error("No anime found with these filters, try widening them a bit 🤷".into());
             }
         });
     }
@@ -514,7 +514,7 @@ impl App {
         let top = st.deck.first();
         let next = st.deck.get(1);
         let (top_id, next_id) = (top.map(|a| a.id), next.map(|a| a.id));
-        // Nouveau modèle => nouvelle instance de carte (position remise à zéro)
+        // New model => new card instance (position reset)
         let new_top =
             (top_id != st.top_id).then(|| Rc::new(VecModel::from(top.map(make).into_iter().collect::<Vec<_>>())));
         let new_next =
@@ -541,7 +541,7 @@ impl App {
         });
     }
 
-    /// Titres anglais changés : les cartes affichées sont régénérées.
+    /// English titles toggled: the displayed cards are rebuilt.
     fn rebuild_cards(&self) {
         let mut st = self.st.borrow_mut();
         st.top_id = None;
@@ -639,14 +639,14 @@ impl App {
                     if st.last.as_ref().is_some_and(|(l, _)| l.id == a.id) {
                         st.last = None;
                     }
-                    // Déjà remis dans le deck si le swipe a été annulé entre-temps
+                    // Already put back in the deck if the swipe was undone in the meantime
                     if !st.deck.iter().any(|x| x.id == a.id) {
                         st.deck.insert(0, a);
                     }
                 }
                 app.render_deck();
                 if let Some(msg) = app.describe(e) {
-                    app.toast(format!("Échec MAL : {msg}"));
+                    app.toast(format!("MAL update failed: {msg}"));
                 }
             },
         );
@@ -666,7 +666,7 @@ impl App {
                     if let Err(e) = r
                         && let Some(msg) = app.describe(e)
                     {
-                        app.toast(format!("Annulation échouée : {msg}"));
+                        app.toast(format!("Undo failed: {msg}"));
                     }
                 },
             );
@@ -680,7 +680,7 @@ impl App {
         self.render_deck();
     }
 
-    // ================= Filtres =================
+    // ================= Filters =================
 
     fn render_filters(&self) {
         let f = self.st.borrow().filters.clone();
@@ -692,7 +692,7 @@ impl App {
         {
             let mut st = self.st.borrow_mut();
             let f = view::filters_from(&d, &st.filters);
-            // Les fins de classement dépendent du NSFW (moins d'entrées sans)
+            // Ranking ends depend on NSFW (fewer entries without it)
             if f.nsfw != st.filters.nsfw {
                 st.caps.clear();
             }
@@ -714,10 +714,10 @@ impl App {
         self.render_deck();
         self.with_ui(|_, g| g.set_deck_loading(false));
         self.refill(true);
-        self.toast("Filtres appliqués");
+        self.toast("Filters applied");
     }
 
-    // ================= Listes =================
+    // ================= Lists =================
 
     fn tab_changed(self: &Rc<Self>, tab: i32) {
         match tab {
@@ -769,7 +769,7 @@ impl App {
                     }
                     Err(e) => {
                         if let Some(msg) = a.describe(e) {
-                            a.toast(format!("Impossible de charger ta liste : {msg}"));
+                            a.toast(format!("Couldn't load your list: {msg}"));
                         }
                     }
                 }
@@ -811,7 +811,7 @@ impl App {
                     label: s.label().into(),
                     count: lib.iter().filter(|e| e.status == Some(*s)).count() as i32,
                 })
-                .chain(std::iter::once(TabData { label: "Pas vu".into(), count: st.skipped.len() as i32 }))
+                .chain(std::iter::once(TabData { label: "Not watched".into(), count: st.skipped.len() as i32 }))
                 .collect()
         };
         let en = self.st.borrow().filters.english_titles;
@@ -843,7 +843,7 @@ impl App {
         self.with_ui(|_, g| g.set_edit_open(false));
     }
 
-    /// status 0..4 = MalStatus::ALL, 5 = retirer (de MAL, ou des « Pas vu » pour une entrée locale).
+    /// status 0..4 = MalStatus::ALL, 5 = remove (from MAL, or from Not watched for a local entry).
     fn save_edit(self: &Rc<Self>, status: i32, score: i32) {
         let Some(e) = self.st.borrow_mut().editing.take() else { return };
         self.with_ui(|_, g| g.set_edit_open(false));
@@ -873,12 +873,12 @@ impl App {
                 match r {
                     Ok(()) => {
                         if status.is_none() {
-                            // Retiré de MAL => passe en « Pas vu » pour ne pas revenir dans le deck
+                            // Removed from MAL => goes to Not watched so it doesn't come back in the deck
                             app.st.borrow_mut().listed.remove(&a.id);
                             app.add_skipped(a);
                         } else {
                             app.st.borrow_mut().listed.insert(a.id);
-                            // Retiré des « Pas vu » seulement une fois l'écriture MAL réussie
+                            // Removed from Not watched only once the MAL write succeeded
                             if was_skipped {
                                 app.remove_skipped(a.id);
                             }
@@ -887,7 +887,7 @@ impl App {
                     }
                     Err(e) => {
                         if let Some(msg) = app.describe(e) {
-                            app.toast(format!("Échec : {msg}"));
+                            app.toast(format!("Failed: {msg}"));
                         }
                     }
                 }
@@ -899,7 +899,7 @@ impl App {
 
     fn render_stats(&self) {
         let st = self.st.borrow();
-        let title = st.user_name.as_ref().map_or("Stats".to_owned(), |n| format!("Stats de {n}"));
+        let title = st.user_name.as_ref().map_or("Stats".to_owned(), |n| format!("{n}'s stats"));
         let stats = st.library.as_deref().map(|lib| view::stats(lib, st.skipped.len()));
         drop(st);
         self.with_ui(|_, g| {
@@ -918,7 +918,7 @@ impl App {
         });
     }
 
-    // ================= « Pas vu » (local) =================
+    // ================= Not watched (local) =================
 
     fn set_skipped(&self, list: Vec<Anime>) {
         {
@@ -958,12 +958,12 @@ impl App {
 
     fn clear_skipped(&self) {
         self.set_skipped(Vec::new());
-        self.toast("« Pas vu » vidés");
+        self.toast("Not watched list cleared");
     }
 
-    // ================= Affiches =================
+    // ================= Posters =================
 
-    /// Une ligne de liste visible veut son affiche (appelé pendant la création de la ligne : différé).
+    /// A visible list row wants its poster (called while the row is being created: deferred).
     fn need_image(&self, url: SharedString) {
         slint::Timer::single_shot(Duration::ZERO, move || {
             with_app(|a| match a.images.get(&url, Size::Thumb) {
@@ -1005,7 +1005,7 @@ impl App {
     }
 }
 
-/// Branche les callbacks de l'UI (ils retrouvent l'app via le thread-local).
+/// Wires the UI callbacks (they find the app through the thread-local).
 fn wire(ui: &AppWindow) {
     let g = ui.global::<AppState>();
     g.on_login(|cid| with_app(|a| a.login(&cid)));

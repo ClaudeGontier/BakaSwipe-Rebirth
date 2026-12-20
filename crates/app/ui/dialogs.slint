@@ -2,7 +2,7 @@ import { Theme } from "theme.slint";
 import { Button, Dialog } from "widgets.slint";
 import { AppState } from "state.slint";
 
-// Grille 1–10 façon MAL. Retaper la note sélectionnée => sans note (0).
+// MAL-style 1–10 grid. Tapping the selected score again => no score (0).
 export component ScorePicker inherits VerticalLayout {
     in-out property <int> score;
     spacing: 8px;
@@ -33,7 +33,7 @@ export component ScorePicker inherits VerticalLayout {
         }
     }
     Text {
-        text: root.score == 0 ? "Sans note" : root.score + " · " + AppState.score-label(root.score);
+        text: root.score == 0 ? "No score" : root.score + " · " + AppState.score-label(root.score);
         color: root.score == 0 ? Theme.text-dim : Theme.star;
         font-size: 15px;
         font-weight: 600;
@@ -59,27 +59,27 @@ export component ScoreDialog inherits Dialog {
         alignment: end;
         spacing: 8px;
         Button {
-            text: "Annuler";
+            text: "Cancel";
             kind: 2;
             clicked => { AppState.cancel-dialog(); }
         }
         Button {
-            text: "Valider";
+            text: "Confirm";
             kind: 2;
             clicked => { AppState.confirm-completed(root.score); }
         }
     }
 }
 
-// Swipe vers le haut : les 4 autres statuts MAL.
+// Swipe up: the 4 other MAL statuses.
 export component StatusDialog inherits Dialog {
     title: AppState.dialog-title;
     dismiss => { AppState.cancel-dialog(); }
     for opt[i] in [
-        { s: 1, icon: @image-url("icons/play.svg"), label: "En cours", sub: "Watching" },
-        { s: 2, icon: @image-url("icons/plus.svg"), label: "À voir plus tard", sub: "Plan to Watch" },
-        { s: 3, icon: @image-url("icons/pause.svg"), label: "En pause", sub: "On-Hold" },
-        { s: 4, icon: @image-url("icons/close.svg"), label: "Abandonné", sub: "Dropped" },
+        { s: 1, icon: @image-url("icons/play.svg"), label: "Watching" },
+        { s: 2, icon: @image-url("icons/plus.svg"), label: "Plan to Watch" },
+        { s: 3, icon: @image-url("icons/pause.svg"), label: "On-Hold" },
+        { s: 4, icon: @image-url("icons/close.svg"), label: "Dropped" },
     ]: Rectangle {
         height: 52px;
         border-radius: 14px;
@@ -105,12 +105,6 @@ export component StatusDialog inherits Dialog {
                 vertical-alignment: center;
                 horizontal-stretch: 1;
             }
-            Text {
-                text: opt.sub;
-                color: Theme.text-dim;
-                font-size: 12px;
-                vertical-alignment: center;
-            }
         }
         ta := TouchArea {
             mouse-cursor: pointer;
@@ -120,7 +114,7 @@ export component StatusDialog inherits Dialog {
     HorizontalLayout {
         alignment: end;
         Button {
-            text: "Annuler";
+            text: "Cancel";
             kind: 2;
             clicked => { AppState.cancel-dialog(); }
         }
@@ -163,7 +157,7 @@ component Radio inherits Rectangle {
     }
 }
 
-// Édition depuis les listes : statut + note, ou retrait.
+// Edit from the lists: status + score, or removal.
 export component EditDialog inherits Dialog {
     title: AppState.edit-title;
     property <int> status: AppState.edit-status;
@@ -177,7 +171,7 @@ export component EditDialog inherits Dialog {
             clicked => { root.status = s; }
         }
         Radio {
-            text: AppState.edit-is-skipped ? "Retirer des « Pas vu »" : "Pas vu (retirer de MAL)";
+            text: AppState.edit-is-skipped ? "Remove from Not watched" : "Not watched (remove from MAL)";
             text-color: Theme.red;
             selected: root.status == 5;
             clicked => { root.status = 5; }
@@ -194,12 +188,12 @@ export component EditDialog inherits Dialog {
         alignment: end;
         spacing: 8px;
         Button {
-            text: "Annuler";
+            text: "Cancel";
             kind: 2;
             clicked => { AppState.cancel-edit(); }
         }
         Button {
-            text: "Enregistrer";
+            text: "Save";
             kind: 2;
             clicked => { AppState.save-edit(root.status, root.score); }
         }

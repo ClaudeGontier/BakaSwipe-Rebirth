@@ -1,6 +1,6 @@
-//! Migration depuis la v1 (Kotlin) sur Android : lecture de
-//! `shared_prefs/bakaswipe.xml` (format XML des SharedPreferences) pour garder la session,
-//! le Client ID, les filtres et les « Pas vu » (v1.0.x) sans reconnexion.
+//! Migration from v1 (Kotlin) on Android: reads
+//! `shared_prefs/bakaswipe.xml` (SharedPreferences XML format) to keep the session,
+//! the Client ID, the filters and the Not watched list (v1.0.x) without signing in again.
 
 use crate::config::Config;
 use crate::model::DeckMode;
@@ -54,7 +54,7 @@ fn attr<'a>(tag: &'a str, name: &str) -> Option<&'a str> {
     Some(&tag[start..start + len])
 }
 
-/// Parseur minimal du format SharedPreferences (pas un parseur XML général).
+/// Minimal SharedPreferences parser (not a general XML parser).
 pub fn parse_shared_prefs(xml: &str) -> SharedPrefs {
     let mut p = SharedPrefs::default();
     let mut rest = xml;
@@ -110,7 +110,7 @@ impl SharedPrefs {
         self.strings.get(k).cloned().unwrap_or_default()
     }
 
-    /// Config v2 équivalente (tokens, Client ID, filtres).
+    /// Equivalent v2 config (tokens, Client ID, filters).
     pub fn to_config(&self, year_max: i32) -> Config {
         let mut c = Config::new(year_max);
         c.client_id = self.s("client_id");
@@ -141,7 +141,7 @@ impl SharedPrefs {
         c
     }
 
-    /// Ancien stockage des « Pas vu » (≤ v1.0.3), JSON.
+    /// Old Not watched storage (≤ v1.0.3), JSON.
     pub fn legacy_skipped(&self) -> Option<&str> {
         self.strings.get("skipped").map(String::as_str)
     }
@@ -172,7 +172,7 @@ mod tests {
 "#;
 
     #[test]
-    fn lit_les_shared_prefs() {
+    fn reads_shared_prefs() {
         let p = parse_shared_prefs(XML);
         assert_eq!(p.strings["access_token"], "eyJ0eXAi.abc&def");
         assert_eq!(p.strings["pkce_verifier"], "");
@@ -183,7 +183,7 @@ mod tests {
     }
 
     #[test]
-    fn convertit_en_config() {
+    fn converts_to_config() {
         let c = parse_shared_prefs(XML).to_config(2026);
         assert_eq!(c.access_token, "eyJ0eXAi.abc&def");
         assert_eq!(c.refresh_token, "def502");
@@ -195,7 +195,7 @@ mod tests {
     }
 
     #[test]
-    fn entites_numeriques_et_vide() {
+    fn numeric_entities_and_empty() {
         assert_eq!(unescape("&#233;t&#xE9; &bogus; &"), "été &bogus; &");
         assert_eq!(parse_shared_prefs("<map></map>"), SharedPrefs::default());
         assert_eq!(parse_shared_prefs("").to_config(2026), Config::new(2026));

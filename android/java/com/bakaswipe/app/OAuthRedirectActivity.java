@@ -12,9 +12,9 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 
 /**
- * Reçoit bakaswipe://oauth?... depuis le navigateur. NativeActivity ne transmet pas onNewIntent
- * au code natif : on dépose l'URL dans filesDir/oauth_redirect (lu par l'app Rust), puis on
- * ramène l'activité principale au premier plan.
+ * Receives bakaswipe://oauth?... from the browser. NativeActivity doesn't forward onNewIntent
+ * to native code: the URL is dropped into filesDir/oauth_redirect (read by the Rust app), then
+ * the main activity is brought back to the foreground.
  */
 public final class OAuthRedirectActivity extends Activity {
     @Override
@@ -26,7 +26,7 @@ public final class OAuthRedirectActivity extends Activity {
             try (FileOutputStream out = new FileOutputStream(tmp)) {
                 out.write(data.toString().getBytes(StandardCharsets.UTF_8));
             } catch (IOException ignored) {
-                // l'utilisateur pourra relancer la connexion
+                // the user can start the sign-in again
             }
             tmp.renameTo(new File(getFilesDir(), "oauth_redirect"));
         }

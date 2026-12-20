@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Génère .SRCINFO depuis le PKGBUILD (sans makepkg, pour la CI Ubuntu).
-# Usage : packaging/aur/srcinfo.sh PKGBUILD > .SRCINFO
+# Generates .SRCINFO from the PKGBUILD (without makepkg, for the Ubuntu CI).
+# Usage: packaging/aur/srcinfo.sh PKGBUILD > .SRCINFO
 set -eu
 . "$1"
 list() { local k=$1; shift; for v in "$@"; do printf '\t%s = %s\n' "$k" "$v"; done; }

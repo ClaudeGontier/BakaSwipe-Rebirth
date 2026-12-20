@@ -1,8 +1,8 @@
 [Desktop Entry]
 Type=Application
 Name=BakaSwipe
-GenericName=Swipe pour MyAnimeList
-Comment=Remplis ta liste MyAnimeList en swipant
+GenericName=MyAnimeList swiper
+Comment=Fill your MyAnimeList list by swiping
 Exec=bakaswipe %u
 Icon=bakaswipe
 Terminal=false

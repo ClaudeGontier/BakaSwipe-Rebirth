@@ -4,7 +4,7 @@ import { Button, Chip, SwitchRow, IntSlider, TextField, Panel, KeyValue, Spinner
 import { AnimeCard, SwipeCard } from "card.slint";
 import { AppState, FiltersData } from "state.slint";
 
-// ======================= Connexion =======================
+// ======================= Login =======================
 
 export component LoginScreen inherits Rectangle {
     in property <length> bottom-inset;
@@ -39,7 +39,7 @@ export component LoginScreen inherits Rectangle {
                 horizontal-alignment: center;
             }
             Text {
-                text: "Swipe, note, et ta liste MAL se remplit toute seule.";
+                text: "Swipe, rate, and your MAL list fills itself.";
                 font-size: 16px;
                 color: Theme.text-dim;
                 horizontal-alignment: center;
@@ -57,14 +57,14 @@ export component LoginScreen inherits Rectangle {
                         accepted => { AppState.login(AppState.client-id); }
                     }
                     Text {
-                        text: "À créer sur myanimelist.net/apiconfig (type Android), redirect URL : " + AppState.redirect-uri;
+                        text: "Create one at myanimelist.net/apiconfig (type Android), redirect URL: " + AppState.redirect-uri;
                         font-size: 12px;
                         color: Theme.text-dim;
                         wrap: word-wrap;
                     }
                     Rectangle { height: 14px; }
                     Button {
-                        text: AppState.auth-busy ? "Connexion…" : "Se connecter avec MyAnimeList";
+                        text: AppState.auth-busy ? "Signing in…" : "Sign in with MyAnimeList";
                         enabled: !AppState.auth-busy;
                         min-height: 52px;
                         clicked => { AppState.login(AppState.client-id); }
@@ -107,7 +107,7 @@ export component SwipeScreen inherits Rectangle {
                 }
             }
             Button {
-                text: "Annuler";
+                text: "Undo";
                 icon: @image-url("icons/undo.svg");
                 kind: 2;
                 enabled: AppState.can-undo;
@@ -133,12 +133,12 @@ export component SwipeScreen inherits Rectangle {
                 HorizontalLayout {
                     alignment: center;
                     Button {
-                        text: "Réessayer";
+                        text: "Retry";
                         clicked => { AppState.retry(); }
                     }
                 }
             }
-            // Carte de dessous : se rapproche à mesure qu'on tire celle du dessus
+            // Card underneath: comes closer as the top one is dragged
             for next in AppState.next-cards: AnimeCard {
                 property <float> t: deck.top-progress;
                 data: next;
@@ -164,7 +164,7 @@ export component SwipeScreen inherits Rectangle {
                 icon: @image-url("icons/close.svg");
                 color: Theme.red;
                 size: 60px;
-                label: "Pas vu";
+                label: "Not watched";
                 enabled: deck.has-top;
                 clicked => { AppState.request-swipe(0); }
             }
@@ -172,7 +172,7 @@ export component SwipeScreen inherits Rectangle {
                 icon: @image-url("icons/up.svg");
                 color: Theme.star;
                 size: 50px;
-                label: "Statut";
+                label: "Status";
                 enabled: deck.has-top;
                 clicked => { AppState.request-swipe(2); }
             }
@@ -180,7 +180,7 @@ export component SwipeScreen inherits Rectangle {
                 icon: @image-url("icons/check.svg");
                 color: Theme.green;
                 size: 60px;
-                label: "Vu";
+                label: "Watched";
                 enabled: deck.has-top;
                 clicked => { AppState.request-swipe(1); }
             }
@@ -188,7 +188,7 @@ export component SwipeScreen inherits Rectangle {
     }
 }
 
-// ======================= Listes =======================
+// ======================= Lists =======================
 
 component EntryRow inherits Rectangle {
     in property <string> title;
@@ -297,7 +297,7 @@ export component ListScreen inherits Rectangle {
             padding-bottom: 6px;
             spacing: 8px;
             TextField {
-                placeholder: "Rechercher…";
+                placeholder: "Search…";
                 text <=> AppState.list-query;
                 edited => { AppState.list-changed(); }
             }
@@ -315,7 +315,7 @@ export component ListScreen inherits Rectangle {
             padding-bottom: 6px;
             spacing: 6px;
             alignment: start;
-            for s[i] in ["Récent", "Note", "Titre", "Année"]: Chip {
+            for s[i] in ["Recent", "Score", "Title", "Year"]: Chip {
                 text: s;
                 selected: AppState.list-sort == i;
                 clicked => {
@@ -327,7 +327,7 @@ export component ListScreen inherits Rectangle {
         if AppState.entries.length == 0 && !AppState.library-loading: Rectangle {
             vertical-stretch: 1;
             Text {
-                text: "Rien ici pour l'instant";
+                text: "Nothing here yet";
                 color: Theme.text-dim;
                 font-size: 15px;
             }
@@ -396,30 +396,30 @@ export component StatsScreen inherits Rectangle {
                 spacing: 10px;
                 BigStat {
                     value: AppState.stat-count;
-                    label: "dans ta liste";
+                    label: "in your list";
                 }
                 BigStat {
                     value: AppState.stat-mean;
-                    label: "note moyenne";
+                    label: "mean score";
                     value-color: Theme.star;
                 }
                 BigStat {
                     value: AppState.stat-episodes;
-                    label: "épisodes vus";
+                    label: "episodes watched";
                     value-color: Theme.cyan;
                 }
             }
             Panel {
-                title: "Par statut";
+                title: "By status";
                 for kv in AppState.stat-status: KeyValue {
                     key: kv.key;
                     value: kv.value;
                 }
             }
             Panel {
-                title: "Répartition des notes";
+                title: "Score distribution";
                 if !AppState.stat-has-scores: Text {
-                    text: "Aucune note pour l'instant";
+                    text: "No scores yet";
                     color: Theme.text-dim;
                     font-size: 14px;
                 }
@@ -458,14 +458,14 @@ export component StatsScreen inherits Rectangle {
                 }
             }
             if AppState.stat-genres.length > 0: Panel {
-                title: "Genres favoris (Completed)";
+                title: "Favorite genres (Completed)";
                 for kv in AppState.stat-genres: KeyValue {
                     key: kv.key;
                     value: kv.value;
                 }
             }
             if AppState.stat-decades.length > 0: Panel {
-                title: "Par décennie (Completed)";
+                title: "By decade (Completed)";
                 for kv in AppState.stat-decades: KeyValue {
                     key: kv.key;
                     value: kv.value;
@@ -475,7 +475,7 @@ export component StatsScreen inherits Rectangle {
     }
 }
 
-// ======================= Réglages =======================
+// ======================= Settings =======================
 
 component Section inherits Text {
     font-size: 17px;
@@ -489,7 +489,7 @@ component Divider inherits Rectangle {
 }
 
 export component SettingsScreen inherits Rectangle {
-    // Copie locale modifiable ; « Appliquer » l'envoie à l'app
+    // Editable local copy; "Apply" sends it to the app
     property <FiltersData> f: AppState.applied-filters;
     property <bool> dirty: f != AppState.applied-filters;
     property <int> type-count: (f.tv ? 1 : 0) + (f.movie ? 1 : 0) + (f.ova ? 1 : 0) + (f.ona ? 1 : 0) + (f.special ? 1 : 0) + (f.music ? 1 : 0);
@@ -499,7 +499,7 @@ export component SettingsScreen inherits Rectangle {
             padding: 16px;
             spacing: 12px;
             Text {
-                text: "Tirage des animes";
+                text: "Anime picking";
                 font-size: Theme.font-title;
                 font-weight: 900;
                 color: Theme.text;
@@ -508,31 +508,31 @@ export component SettingsScreen inherits Rectangle {
             HorizontalLayout {
                 spacing: 8px;
                 alignment: start;
-                for m[i] in ["Populaires", "Mix", "Full random"]: Chip {
+                for m[i] in ["Popular", "Mix", "Full random"]: Chip {
                     text: m;
                     selected: root.f.mode == i;
                     clicked => { root.f.mode = i; }
                 }
             }
             Text {
-                text: root.f.mode == 0 ? "Que des animes connus (top popularité)."
-                    : root.f.mode == 1 ? "Populaires + moins connus, bon équilibre."
-                    : "N'importe quoi du catalogue MAL, obscur inclus.";
+                text: root.f.mode == 0 ? "Well-known anime only (top popularity)."
+                    : root.f.mode == 1 ? "Popular + lesser-known, a good balance."
+                    : "Anything from the MAL catalog, obscure titles included.";
                 font-size: 13px;
                 color: Theme.text-dim;
                 wrap: word-wrap;
             }
             Divider { }
             SwitchRow {
-                text: "Filtrer par année de sortie";
+                text: "Filter by release year";
                 checked: root.f.year-filter;
                 toggled(v) => { root.f.year-filter = v; }
             }
             HorizontalLayout {
                 spacing: 10px;
                 Text {
-                    text: "De";
-                    width: 28px;
+                    text: "From";
+                    width: 44px;
                     color: Theme.text-dim;
                     vertical-alignment: center;
                 }
@@ -557,8 +557,8 @@ export component SettingsScreen inherits Rectangle {
             HorizontalLayout {
                 spacing: 10px;
                 Text {
-                    text: "À";
-                    width: 28px;
+                    text: "To";
+                    width: 44px;
                     color: Theme.text-dim;
                     vertical-alignment: center;
                 }
@@ -581,7 +581,7 @@ export component SettingsScreen inherits Rectangle {
                 }
             }
             Text {
-                text: root.f.year-filter ? "Sortis entre " + root.f.year-min + " et " + root.f.year-max : "Toutes les années";
+                text: root.f.year-filter ? "Released between " + root.f.year-min + " and " + root.f.year-max : "All years";
                 color: Theme.text-dim;
                 font-size: 14px;
             }
@@ -589,7 +589,7 @@ export component SettingsScreen inherits Rectangle {
                 spacing: 8px;
                 alignment: start;
                 Button {
-                    text: "Avant 2000";
+                    text: "Before 2000";
                     kind: 1;
                     font-size: 13px;
                     clicked => { root.f.year-filter = true; root.f.year-min = 1960; root.f.year-max = 1999; }
@@ -601,7 +601,7 @@ export component SettingsScreen inherits Rectangle {
                     clicked => { root.f.year-filter = true; root.f.year-min = 2000; root.f.year-max = 2015; }
                 }
                 Button {
-                    text: "Après 2015";
+                    text: "After 2015";
                     kind: 1;
                     font-size: 13px;
                     clicked => { root.f.year-filter = true; root.f.year-min = 2016; root.f.year-max = AppState.max-year; }
@@ -609,7 +609,7 @@ export component SettingsScreen inherits Rectangle {
             }
             Divider { }
             Section { text: "Formats"; }
-            // Au moins un format reste coché
+            // At least one format stays checked
             HorizontalLayout {
                 spacing: 8px;
                 alignment: start;
@@ -650,25 +650,25 @@ export component SettingsScreen inherits Rectangle {
             }
             Divider { }
             SwitchRow {
-                text: "Titres anglais";
+                text: "English titles";
                 checked: root.f.english;
                 toggled(v) => { root.f.english = v; }
             }
             SwitchRow {
-                text: "Inclure le contenu NSFW";
+                text: "Include NSFW content";
                 checked: root.f.nsfw;
                 toggled(v) => { root.f.nsfw = v; }
             }
             Button {
-                text: "Appliquer";
+                text: "Apply";
                 enabled: root.dirty;
                 min-height: 50px;
                 clicked => { AppState.apply-filters(root.f); }
             }
             Divider { }
-            Section { text: "Compte"; }
+            Section { text: "Account"; }
             Text {
-                text: "Connecté en tant que " + (AppState.user-name == "" ? "…" : AppState.user-name);
+                text: "Signed in as " + (AppState.user-name == "" ? "…" : AppState.user-name);
                 color: Theme.text;
                 font-size: 15px;
             }
@@ -676,12 +676,12 @@ export component SettingsScreen inherits Rectangle {
                 spacing: 8px;
                 alignment: start;
                 Button {
-                    text: "Déconnexion";
+                    text: "Sign out";
                     kind: 1;
                     clicked => { AppState.logout(); }
                 }
                 Button {
-                    text: "Vider les « Pas vu » (" + AppState.skipped-count + ")";
+                    text: "Clear Not watched (" + AppState.skipped-count + ")";
                     kind: 2;
                     accent: Theme.red;
                     enabled: AppState.skipped-count > 0;
