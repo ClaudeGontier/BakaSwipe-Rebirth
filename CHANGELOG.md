@@ -1,5 +1,28 @@
 # Changelog
 
+## v2.0.0
+
+Réécriture complète en **Rust + Slint** : une seule base de code pour Android et, nouveau, **Linux** (Wayland natif).
+
+### Nouveau
+- **Version Linux** : Wayland natif (pas de XWayland), fenêtre redimensionnable avec contenu centré,
+  raccourcis clavier (← → ↑ pour swiper, Ctrl+Z pour annuler, Échap pour fermer un dialogue).
+  Paquet AUR `bakaswipe`, ou archive avec `install.sh`. La connexion MAL revient dans l'app via `bakaswipe://`
+  (une seule instance : le lien est transmis à la fenêtre déjà ouverte).
+
+### Mise à jour depuis la v1
+- Même application Android (mise à jour par-dessus la v1, raccourci de l'écran d'accueil conservé).
+- Reprend automatiquement la connexion MAL, le Client ID, les filtres et la liste « Pas vu ».
+
+### Technique
+- Rust (édition 2024), Slint 1.19 (rendu OpenGL femtovg), ureq 3 + rustls (échange de clés post-quantique),
+  serde_json, image. Plus de Kotlin, de Gradle ni de JVM à l'exécution.
+- APK construit sans Gradle (cargo-ndk, d8, aapt2, apksigner), arm64-v8a + x86_64.
+- Écritures MAL dans l'ordre sur un thread dédié, affiches chargées et décodées en arrière-plan avec cache.
+- Tests : API MAL contre un faux serveur (refresh, réessais, 429/5xx, pagination…), tirage du deck,
+  stockage, migration v1, mise en forme des listes et stats. `tools/fakemal.py` pour tester l'app sans compte.
+- CI : tests, archive Linux, APK signé, release avec PKGBUILD/SRCINFO pour l'AUR.
+
 ## v1.1.0
 
 Grosse mise à jour technique : tout passe en dernière version stable, et la partie réseau est plus robuste.

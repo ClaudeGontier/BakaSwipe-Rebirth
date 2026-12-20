@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=BakaSwipe
+GenericName=Swipe pour MyAnimeList
+Comment=Remplis ta liste MyAnimeList en swipant
+Exec=bakaswipe %u
+Icon=bakaswipe
+Terminal=false
+Categories=Network;Utility;
+Keywords=anime;myanimelist;mal;swipe;
+MimeType=x-scheme-handler/bakaswipe;
+StartupWMClass=bakaswipe

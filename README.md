@@ -1,51 +1,79 @@
 # BakaSwipe
 
-Tinder-like pour ta liste MyAnimeList.
+Tinder-like pour ta liste MyAnimeList, sur **Android** et **Linux** (Wayland natif).
 
-| Geste | Action MAL |
-|---|---|
-| → droite | Completed + note (1–10 ou sans note) |
-| ← gauche | Pas vu : aucun statut sur MAL, gardé en local pour ne plus le revoir |
-| ↑ haut | Choix Watching / Plan to Watch / On-Hold / Dropped |
-| tap carte | Déplie le synopsis |
+| Geste | Clavier (PC) | Action MAL |
+|---|---|---|
+| → droite | → | Completed + note (1–10 ou sans note) |
+| ← gauche | ← | Pas vu : aucun statut sur MAL, gardé en local pour ne plus le revoir |
+| ↑ haut | ↑ | Choix Watching / Plan to Watch / On-Hold / Dropped |
+| tap carte | clic | Déplie le synopsis |
+| ↶ Annuler | Ctrl+Z | Annule le dernier swipe |
 
-## 1. Client ID MAL
+Onglets : **Swipe**, **Listes** (un onglet par statut + Pas vu, recherche, tri, édition), **Stats**, **Réglages**
+(mode de tirage, années, formats, titres anglais, NSFW).
+
+## Installation
+
+- **Android 8+** : `BakaSwipe-vX.Y.Z.apk` dans les [releases](https://github.com/ClaudeGontier/BakaSwipe-Rebirth/releases).
+  La v2 se met à jour par-dessus la v1 (même signature) et reprend connexion, filtres et « Pas vu ».
+- **Arch Linux (AUR)** : paquet `bakaswipe` (le `PKGBUILD` de chaque release est prêt à pousser sur l'AUR).
+- **Autres distributions** : archive `bakaswipe-X.Y.Z-x86_64-linux.tar.gz`, puis `./install.sh`
+  (`PREFIX=~/.local ./install.sh` sans sudo). Le `.desktop` enregistre `bakaswipe://` pour le retour de connexion.
+
+Linux : Wayland uniquement (pas de X11/XWayland), OpenGL ES 2 / EGL.
+
+## Client ID MAL
 1. https://myanimelist.net/apiconfig → **Create ID**
-2. App Type : **Android**
+2. App Type : **Android** (pas de secret ; marche aussi pour la version Linux)
 3. App Redirect URL : `bakaswipe://oauth`
-4. Copie le **Client ID** (pas de secret en type Android)
+4. Copie le **Client ID**
 
-Tu le tapes au premier lancement de l'app, ou tu le bakes au build (`-PMAL_CLIENT_ID=...`).
+Tu le tapes au premier lancement, ou tu l'intègres au build avec la variable `MAL_CLIENT_ID`.
 
-## 2. Build de l'APK
+## Build
 
-**GitHub Actions (rien à installer)** : chaque push build l'APK (onglet Actions → artifact `BakaSwipe-apk`).
-Un push sur `main` avec un `versionName` pas encore tagué crée la release `vX.Y.Z` avec l'APK en pièce jointe
-(téléchargeable direct, pas de zip) et la section correspondante de `CHANGELOG.md` en description.
-Aussi possible : pousser un tag `vX.Y.Z`, ou lancer le workflow à la main avec `release=vX.Y.Z`.
+Rust stable (≥ 1.100).
 
-Secrets du repo : `SIGNING_KEYSTORE_B64` (keystore en base64), `SIGNING_STORE_PASSWORD` (mot de passe du keystore
-et de la clé), `SIGNING_KEY_ALIAS` (alias de la clé), et optionnellement `MAL_CLIENT_ID`.
-
-**En local** (JDK 25 + Android SDK, plateforme 37.2) :
 ```sh
-./gradlew testDebugUnitTest          # tests unitaires
-./gradlew assembleRelease            # -> app/build/outputs/apk/release/app-release.apk
-adb install app/build/outputs/apk/release/app-release.apk
+cargo test --workspace                 # tests (cœur + mise en forme)
+cargo run -p bakaswipe                 # app Linux (dépendances : fontconfig, libxkbcommon, wayland, EGL)
+cargo build --release -p bakaswipe     # -> target/release/bakaswipe
 ```
-Ou ouvre simplement le dossier dans Android Studio → Run.
 
-Sans keystore (build local), l'APK release est signé avec la clé debug : installable, mais les mises à jour par-dessus une version CI échoueront.
+**APK** (sans Gradle) : JDK, Android SDK (plateforme 37, build-tools, NDK), `cargo install cargo-ndk`,
+`rustup target add aarch64-linux-android x86_64-linux-android`, puis :
+```sh
+ANDROID_HOME=~/Android/Sdk android/build-apk.sh   # -> dist/BakaSwipe-vX.Y.Z.apk
+```
+Sans `SIGNING_KEYSTORE`, l'APK est signé avec la clé debug : installable, mais pas de mise à jour par-dessus une version CI.
+
+**Tester sans compte MAL** : `tools/fakemal.py` simule l'API (catalogue, liste, OAuth) :
+```sh
+python3 tools/fakemal.py &
+BAKASWIPE_API_BASE=http://127.0.0.1:8765/v2 BAKASWIPE_OAUTH_BASE=http://127.0.0.1:8765/v1/oauth2 cargo run -p bakaswipe
+```
+(Android : mêmes variables au build de l'APK + `adb reverse tcp:8765 tcp:8765`.)
+
+**CI** (GitHub Actions) : chaque push lance les tests et produit l'APK et l'archive Linux en artifacts.
+Un push sur `main` avec une version (`Cargo.toml`) pas encore taguée crée la release `vX.Y.Z` : APK, archive Linux,
+`PKGBUILD` + `SRCINFO` pour l'AUR, et la section correspondante de `CHANGELOG.md` en description.
+Aussi possible : pousser un tag `vX.Y.Z`, ou lancer le workflow à la main avec `release=vX.Y.Z`.
+Secrets : `SIGNING_KEYSTORE_B64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, et optionnellement `MAL_CLIENT_ID`.
 
 ## Tirage semi-aléatoire
 - **Populaires** : top ~500 en popularité (ou top 25 de la saison si filtre d'années)
 - **Mix** : top ~3000 (ou top 80 de la saison)
 - **Full random** : jusqu'à ~14000 / toute la saison
+- Seulement certains formats classés (TV, film, OVA, spécial) : pioche dans leurs classements
 - Filtre d'années : tire une saison au hasard dans l'intervalle
 - Les animes déjà dans ta liste MAL ou marqués « Pas vu » sont exclus
 
 ## Stack
-Kotlin, Jetpack Compose (Material 3), OkHttp, Coil. minSdk 26 (Android 8+).
+Rust, [Slint](https://slint.dev) (UI, rendu OpenGL femtovg), ureq + rustls (HTTP), serde_json, image.
+- `crates/core` : API MAL (OAuth PKCE, réessais, refresh), tirage du deck, config, « Pas vu », migration v1.
+- `crates/app` : UI Slint (`ui/`), contrôleur, chargement des affiches, binaire Linux.
+- `crates/android` : point d'entrée NativeActivity, `android/` : manifeste, ressources, script d'APK.
 
 ## Licence
 Copyright (C) 2026 ClaudeGontier
@@ -58,3 +86,5 @@ Il est distribué SANS AUCUNE GARANTIE.
 L'icône n'est pas couverte par la GPL :
 - **Image de fond** : par [@picociko_cr](https://x.com/picociko_cr), placée par son auteur dans le domaine public.
 - **Logo au premier plan** : logo officiel MyAnimeList, propriété de MyAnimeList (à remplacer avant toute diffusion publique).
+
+Les icônes d'interface (`crates/app/ui/icons`) viennent de Material Icons (Apache 2.0).

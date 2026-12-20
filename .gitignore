@@ -1,9 +1,7 @@
-.gradle/
-build/
-local.properties
-.idea/
-*.iml
-.DS_Store
 /target/
+/dist/
 *.apk
 *.idsig
+.idea/
+.DS_Store
+__pycache__/

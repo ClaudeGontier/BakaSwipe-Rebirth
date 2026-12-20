@@ -1,0 +1,42 @@
+# Maintainer: ClaudeGontier
+# Modèle : la CI publie avec chaque release un PKGBUILD + .SRCINFO prêts pour l'AUR (sha256 rempli).
+pkgname=bakaswipe
+pkgver=2.0.0
+pkgrel=1
+pkgdesc="Remplis ta liste MyAnimeList en swipant (Wayland natif)"
+arch=('x86_64' 'aarch64')
+url="https://github.com/ClaudeGontier/BakaSwipe-Rebirth"
+license=('GPL-3.0-only')
+depends=('fontconfig' 'freetype2' 'gcc-libs' 'glibc' 'libglvnd' 'libxkbcommon' 'wayland')
+makedepends=('cargo')
+optdepends=('xdg-utils: ouvrir la page de connexion MyAnimeList dans le navigateur')
+options=('!lto')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+_srcdir() { echo "$srcdir/BakaSwipe-Rebirth-$pkgver"; }
+
+prepare() {
+  cd "$(_srcdir)"
+  export RUSTUP_TOOLCHAIN=stable
+  cargo fetch --locked --target "$(rustc -vV | sed -n 's/^host: //p')"
+}
+
+build() {
+  cd "$(_srcdir)"
+  export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR=target
+  cargo build --frozen --release -p bakaswipe
+}
+
+check() {
+  cd "$(_srcdir)"
+  export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR=target
+  cargo test --frozen -p bakaswipe-core -p bakaswipe
+}
+
+package() {
+  cd "$(_srcdir)"
+  install -Dm755 target/release/bakaswipe "$pkgdir/usr/bin/bakaswipe"
+  install -Dm644 packaging/linux/bakaswipe.desktop "$pkgdir/usr/share/applications/bakaswipe.desktop"
+  install -Dm644 packaging/linux/bakaswipe.png "$pkgdir/usr/share/icons/hicolor/512x512/apps/bakaswipe.png"
+}
