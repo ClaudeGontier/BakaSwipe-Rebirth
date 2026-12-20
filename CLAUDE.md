@@ -12,7 +12,7 @@ L'utilisateur parle français, style direct et concis : réponds en français, p
 - **Swipe haut** → sélecteur entre Watching / On-Hold / Dropped / Plan to Watch.
 - Menus pour consulter ce qui est vu, pas vu, les notes, etc.
 - Filtres : pouvoir éviter le "full random", et filtrer avant/après une année.
-- Logo fourni = icône de l'app (c'est l'icône officielle MAL : OK en perso, à remplacer avant toute diffusion publique, licence API MAL).
+- Logo fourni = icône de l'app (contient le logo officiel MAL). Décision de l'utilisateur (20/12/2026) : on le garde aussi en diffusion publique (AUR) — chaque utilisateur crée son propre Client ID MAL, donc pas de clé commune à révoquer ; on ne le changera que si MAL le réclame.
 - Licence : **GPLv3 uniquement** (GPL-3.0-only, `LICENSE` à la racine). Icône hors GPL : fond par @picociko_cr (domaine public), logo MAL au premier plan (propriété MAL).
 - v2 (déc. 2026) : portage **Linux** demandé, **Wayland natif obligatoire (pas de XWayland)**, cible de distribution **AUR**.
   Philosophie « keep it simple », peu de dépendances. Choix : Rust + Slint (Compose Desktop, GTK, Makepad écartés).
@@ -52,8 +52,8 @@ L'utilisateur parle français, style direct et concis : réponds en français, p
 - Captures Linux headless : sway (`WLR_BACKENDS=headless`, `WLR_RENDERER=pixman`) + grim ; `XDG_RUNTIME_DIR` court (limite de longueur des sockets Unix).
 - CI `.github/workflows/build.yml` : jobs meta / linux (tests, archive) / android (APK signé) / release (si tag : APK + archive, notes = section du CHANGELOG) / aur (appelle `aur.yml`). Release refusée sans keystore.
 - Release : section `## vX.Y.Z` dans `CHANGELOG.md`, bumper `version` dans `Cargo.toml` (workspace), push sur `main`.
-- AUR : **uniquement `bakaswipe-bin`** (choix de l'utilisateur, pas de paquet source). `packaging/aur/PKGBUILD` = modèle (`source_x86_64` = archive de la release), `srcinfo.sh` (sortie identique à `makepkg --printsrcinfo`, vérifié). `.github/workflows/aur.yml` (workflow_call + dispatch `tag`) remplit pkgver/sha256 et pousse sur `ssh://aur@aur.archlinux.org/bakaswipe-bin.git` avec le secret `AUR_SSH_KEY` (clé d'hôte AUR épinglée) ; sans secret : artifact seulement. Compte AUR + clé : pas encore fait par l'utilisateur.
+- AUR : **uniquement `bakaswipe-bin`** (choix de l'utilisateur, pas de paquet source). `packaging/aur/PKGBUILD` = modèle (`source_x86_64` = archive de la release), `srcinfo.sh` (sortie identique à `makepkg --printsrcinfo`, vérifié). `.github/workflows/aur.yml` (workflow_call + dispatch `tag`) remplit pkgver/sha256 et pousse sur `ssh://aur@aur.archlinux.org/bakaswipe-bin.git` avec le secret `AUR_SSH_KEY` (clé d'hôte AUR épinglée) ; sans secret : artifact seulement. Publié sur l'AUR depuis le 20/12/2026 (v2.0.0).
 
 ## Idées pas encore faites
 - Pas de cache offline. Pas de tests UI.
-- Possibles : saisie d'épisodes pour Watching, recherche manuelle d'un anime, filtre par genre, icône monochrome, remplacer l'icône MAL avant publication AUR.
+- Possibles : saisie d'épisodes pour Watching, recherche manuelle d'un anime, filtre par genre, icône monochrome.
