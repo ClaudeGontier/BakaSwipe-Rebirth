@@ -115,7 +115,8 @@ impl ConfigStore {
             .ok()
             .and_then(|t| serde_json::from_str::<Value>(&t).ok())
             .map(|v| Config::from_json(&v, year_max));
-        let store = match loaded {
+        
+        match loaded {
             Some(c) => ConfigStore { path, inner: Mutex::new(c) },
             None => {
                 let migrated = fallback();
@@ -125,8 +126,7 @@ impl ConfigStore {
                 }
                 store
             }
-        };
-        store
+        }
     }
 
     pub fn get(&self) -> Config {

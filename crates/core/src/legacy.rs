@@ -176,7 +176,7 @@ mod tests {
         let p = parse_shared_prefs(XML);
         assert_eq!(p.strings["access_token"], "eyJ0eXAi.abc&def");
         assert_eq!(p.strings["pkce_verifier"], "");
-        assert_eq!(p.bools["year_filter"], true);
+        assert!(p.bools["year_filter"]);
         assert_eq!(p.ints["year_min"], 1995);
         assert_eq!(p.sets["types"], ["movie".to_string(), "ova".to_string()].into());
         assert_eq!(p.legacy_skipped(), Some(r#"[{"id":1,"title":"L'Attaque <3"}]"#));

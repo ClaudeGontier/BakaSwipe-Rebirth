@@ -43,7 +43,7 @@ pub fn plan(f: &Filters, rng: &mut Rng, caps: &HashMap<String, u32>) -> DeckQuer
         let (lo, hi) = f.years();
         return DeckQuery::Season {
             year: rng.range(lo.into(), i64::from(hi) + 1) as i32,
-            season: *rng.pick(&SEASONS).unwrap(),
+            season: rng.pick(&SEASONS).unwrap(),
             limit: season_limit(f.mode),
         };
     }
