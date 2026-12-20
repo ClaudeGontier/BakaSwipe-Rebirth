@@ -17,7 +17,7 @@ Onglets : **Swipe**, **Listes** (un onglet par statut + Pas vu, recherche, tri, 
 
 - **Android 8+** : `BakaSwipe-vX.Y.Z.apk` dans les [releases](https://github.com/ClaudeGontier/BakaSwipe-Rebirth/releases).
   La v2 se met à jour par-dessus la v1 (même signature) et reprend connexion, filtres et « Pas vu ».
-- **Arch Linux (AUR)** : paquet `bakaswipe` (le `PKGBUILD` de chaque release est prêt à pousser sur l'AUR).
+- **Arch Linux (AUR)** : paquet `bakaswipe-bin` (`yay -S bakaswipe-bin`), binaire de l'archive de la release.
 - **Autres distributions** : archive `bakaswipe-X.Y.Z-x86_64-linux.tar.gz`, puis `./install.sh`
   (`PREFIX=~/.local ./install.sh` sans sudo). Le `.desktop` enregistre `bakaswipe://` pour le retour de connexion.
 
@@ -57,9 +57,12 @@ BAKASWIPE_API_BASE=http://127.0.0.1:8765/v2 BAKASWIPE_OAUTH_BASE=http://127.0.0.
 
 **CI** (GitHub Actions) : chaque push lance les tests et produit l'APK et l'archive Linux en artifacts.
 Un push sur `main` avec une version (`Cargo.toml`) pas encore taguée crée la release `vX.Y.Z` : APK, archive Linux,
-`PKGBUILD` + `SRCINFO` pour l'AUR, et la section correspondante de `CHANGELOG.md` en description.
+et la section correspondante de `CHANGELOG.md` en description.
 Aussi possible : pousser un tag `vX.Y.Z`, ou lancer le workflow à la main avec `release=vX.Y.Z`.
-Secrets : `SIGNING_KEYSTORE_B64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, et optionnellement `MAL_CLIENT_ID`.
+Ensuite `aur.yml` remplit `packaging/aur/PKGBUILD` (version + sha256 de l'archive) et pousse `bakaswipe-bin` sur l'AUR ;
+lançable à la main avec `tag=vX.Y.Z` pour republier une release.
+Secrets : `SIGNING_KEYSTORE_B64`, `SIGNING_STORE_PASSWORD`, `SIGNING_KEY_ALIAS`, `AUR_SSH_KEY` (clé SSH privée
+du compte AUR ; sans elle rien n'est poussé), et optionnellement `MAL_CLIENT_ID`.
 
 ## Tirage semi-aléatoire
 - **Populaires** : top ~500 en popularité (ou top 25 de la saison si filtre d'années)

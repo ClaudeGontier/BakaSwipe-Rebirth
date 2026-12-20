@@ -50,9 +50,9 @@ L'utilisateur parle français, style direct et concis : réponds en français, p
 - APK : `android/build-apk.sh` (cargo-ndk 4.1.2, NDK 30, plateforme android-37.2, build-tools 37, JDK 25 ; `ANDROID_JAR` forcé car le build script Slint ne reconnaît pas `android-37.x`). Signature via `SIGNING_*` sinon clé debug.
 - Test sans compte : `tools/fakemal.py` + `BAKASWIPE_API_BASE` / `BAKASWIPE_OAUTH_BASE` (exécution, ou figés au build pour Android). Émulateur : targetSdk 37 bloque le réseau local (10.0.2.2) → `adb reverse tcp:8765 tcp:8765` et 127.0.0.1.
 - Captures Linux headless : sway (`WLR_BACKENDS=headless`, `WLR_RENDERER=pixman`) + grim ; `XDG_RUNTIME_DIR` court (limite de longueur des sockets Unix).
-- CI `.github/workflows/build.yml` : jobs meta / linux (tests, archive) / android (APK signé) / release (si tag : APK + archive + PKGBUILD/SRCINFO avec sha256, notes = section du CHANGELOG). Release refusée sans keystore.
+- CI `.github/workflows/build.yml` : jobs meta / linux (tests, archive) / android (APK signé) / release (si tag : APK + archive, notes = section du CHANGELOG) / aur (appelle `aur.yml`). Release refusée sans keystore.
 - Release : section `## vX.Y.Z` dans `CHANGELOG.md`, bumper `version` dans `Cargo.toml` (workspace), push sur `main`.
-- AUR : `packaging/aur/PKGBUILD` (modèle, sha256 rempli par la CI), `srcinfo.sh`. Publication AUR = compte AUR + clé SSH de l'utilisateur (pas encore fait).
+- AUR : **uniquement `bakaswipe-bin`** (choix de l'utilisateur, pas de paquet source). `packaging/aur/PKGBUILD` = modèle (`source_x86_64` = archive de la release), `srcinfo.sh` (sortie identique à `makepkg --printsrcinfo`, vérifié). `.github/workflows/aur.yml` (workflow_call + dispatch `tag`) remplit pkgver/sha256 et pousse sur `ssh://aur@aur.archlinux.org/bakaswipe-bin.git` avec le secret `AUR_SSH_KEY` (clé d'hôte AUR épinglée) ; sans secret : artifact seulement. Compte AUR + clé : pas encore fait par l'utilisateur.
 
 ## Idées pas encore faites
 - Pas de cache offline. Pas de tests UI.

@@ -3,8 +3,8 @@ name: Build
 # - Push sur n'importe quelle branche : tests + APK + archive Linux en artifacts.
 # - Push sur main avec une version (Cargo.toml) sans tag vX.Y.Z existant : + release vX.Y.Z.
 # - Push d'un tag vX.Y.Z, ou lancement manuel avec release=vX.Y.Z : + release.
-# La release contient l'APK, l'archive Linux, le PKGBUILD/.SRCINFO pour l'AUR, et la section
-# du CHANGELOG en description.
+# La release contient l'APK, l'archive Linux et la section du CHANGELOG en description ;
+# puis aur.yml publie bakaswipe-bin sur l'AUR (si le secret AUR_SSH_KEY existe).
 on:
   push:
     branches: ['**']
@@ -167,14 +167,11 @@ jobs:
           else
             gh release create "$TAG" dist/* --title "BakaSwipe $TAG" --notes-file notes.md --target "$GITHUB_SHA"
           fi
-      - name: PKGBUILD pour l'AUR
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.meta.outputs.tag }}
-        run: |
-          mkdir aur
-          sum=$(curl -fsSL --retry 5 "https://github.com/$GITHUB_REPOSITORY/archive/refs/tags/$TAG.tar.gz" | sha256sum | cut -d' ' -f1)
-          sed "s/^sha256sums=.*/sha256sums=('$sum')/" packaging/aur/PKGBUILD > aur/PKGBUILD
-          packaging/aur/srcinfo.sh aur/PKGBUILD > aur/.SRCINFO
-          cp aur/.SRCINFO aur/SRCINFO
-          gh release upload "$TAG" aur/PKGBUILD aur/SRCINFO --clobber
+
+  aur:
+    needs: [meta, release]
+    if: needs.meta.outputs.tag != ''
+    uses: ./.github/workflows/aur.yml
+    with:
+      tag: ${{ needs.meta.outputs.tag }}
+    secrets: inherit
