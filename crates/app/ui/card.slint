@@ -1,0 +1,221 @@
+import { Theme } from "theme.slint";
+import { Pill } from "widgets.slint";
+
+export struct CardData {
+    id: int,
+    title: string,
+    alt-title: string,
+    poster: image,
+    poster-url: string,
+    mean: string,
+    pills: [string],
+    genres: string,
+    synopsis: string,
+    studios: string,
+}
+
+// Visuel d'une carte (affiche + dégradé + infos). Tap => synopsis déplié.
+export component AnimeCard inherits Rectangle {
+    in property <CardData> data;
+    in-out property <bool> expanded;
+    border-radius: 28px;
+    clip: true;
+    background: Theme.surface-high;
+
+    Image {
+        width: 100%;
+        height: 100%;
+        source: root.data.poster;
+        image-fit: cover;
+    }
+    Rectangle {
+        background: @linear-gradient(180deg, transparent 0%, transparent 35%, #070B22CC 72%, #070B22F5 100%);
+    }
+    if root.data.mean != "": Rectangle {
+        x: parent.width - self.width - 14px;
+        y: 14px;
+        width: mean-t.preferred-width + 24px;
+        height: mean-t.preferred-height + 12px;
+        border-radius: self.height / 2;
+        background: #070B22CC;
+        mean-t := Text {
+            text: "★ " + root.data.mean;
+            color: Theme.star;
+            font-weight: 700;
+            font-size: 15px;
+        }
+    }
+    info := VerticalLayout {
+        y: parent.height - self.height;
+        width: parent.width;
+        height: self.preferred-height;
+        padding: 20px;
+        spacing: 6px;
+        Text {
+            text: root.data.title;
+            color: white;
+            font-size: 24px;
+            font-weight: 900;
+            wrap: word-wrap;
+            overflow: elide;
+            max-height: 3 * 31px;
+        }
+        if root.data.alt-title != "": Text {
+            text: root.data.alt-title;
+            color: Theme.text-dim;
+            font-size: 14px;
+            overflow: elide;
+        }
+        HorizontalLayout {
+            spacing: 6px;
+            alignment: start;
+            padding-top: 4px;
+            for p in root.data.pills: Pill { text: p; }
+        }
+        if root.data.genres != "": Text {
+            text: root.data.genres;
+            color: Theme.cyan;
+            font-size: 14px;
+            font-weight: 600;
+            overflow: elide;
+        }
+        if root.data.synopsis != "": Text {
+            text: root.data.synopsis;
+            color: #D5DBF5;
+            font-size: 14px;
+            wrap: word-wrap;
+            overflow: elide;
+            max-height: root.expanded ? min(14 * 19px, root.height * 0.55) : 3 * 19px;
+            animate max-height { duration: 180ms; easing: ease-out; }
+        }
+        if root.expanded && root.data.studios != "": Text {
+            text: "Studio : " + root.data.studios;
+            color: Theme.text-faint;
+            font-size: 12px;
+            overflow: elide;
+        }
+    }
+}
+
+// Carte du dessus, déplaçable. Directions : 0 gauche (pas vu), 1 droite (vu), 2 haut (statut).
+export component SwipeCard inherits Rectangle {
+    in property <CardData> data;
+    // Incrémenté par l'app pour ramener la carte au centre (dialogue annulé)
+    in property <int> reset-tick;
+    // Incrémentés par l'app pour lancer un swipe animé (boutons, clavier)
+    in property <int> fly-tick;
+    in property <int> fly-dir;
+    // 0..1 : avancement vers le seuil de validation (pour animer la carte de dessous)
+    out property <float> progress: min(1, max(abs(off-x), -off-y) / threshold);
+    // Swipe validé. Gauche : appelé après l'animation de sortie. Droite/haut : tout de suite
+    // (la carte reste décalée sous le dialogue ; reset-tick la ramène si on annule).
+    callback swiped(int);
+
+    property <length> off-x;
+    property <length> off-y;
+    property <bool> dragging: false;
+    property <length> threshold: max(1px, self.width * 0.28);
+    property <int> hint: off-y < -threshold && abs(off-y) > abs(off-x) ? 2 : off-x > threshold ? 1 : off-x < -threshold ? 0 : -1;
+    property <int> lean: off-x == 0 && off-y == 0 ? -1 : off-y < 0 && abs(off-y) > abs(off-x) ? 2 : off-x > 0 ? 1 : 0;
+    property <bool> flying;
+    property <int> pending-dir: -1;
+    property <bool> expanded;
+
+    animate off-x, off-y {
+        duration: root.dragging ? 0ms : root.flying ? 220ms : 320ms;
+        easing: root.flying ? ease-in : cubic-bezier(0.34, 1.56, 0.64, 1);
+    }
+
+    function release(dir: int) {
+        if dir == 0 {
+            root.flying = true;
+            root.pending-dir = 0;
+            root.off-x = -root.width * 1.5;
+            fly-timer.running = true;
+        } else if dir == 1 || dir == 2 {
+            root.swiped(dir);
+        } else {
+            root.off-x = 0;
+            root.off-y = 0;
+        }
+    }
+
+    changed reset-tick => {
+        self.flying = false;
+        self.off-x = 0;
+        self.off-y = 0;
+    }
+    changed fly-tick => {
+        if self.fly-dir == 0 {
+            self.release(0);
+        } else {
+            self.swiped(self.fly-dir);
+        }
+    }
+
+    fly-timer := Timer {
+        interval: 220ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.swiped(root.pending-dir);
+        }
+    }
+
+    body := Rectangle {
+        x: root.off-x;
+        y: root.off-y;
+        transform-rotation: root.off-x / 28px * 1deg;
+        AnimeCard {
+            data: root.data;
+            expanded: root.expanded;
+        }
+        // Tampon « VU / PAS VU / STATUT »
+        stamp := Rectangle {
+            property <int> dir: root.hint >= 0 ? root.hint : root.lean;
+            property <color> c: dir == 1 ? Theme.green : dir == 0 ? Theme.red : Theme.star;
+            visible: dir >= 0 && root.progress > 0.15;
+            opacity: root.progress;
+            width: stamp-t.preferred-width + 28px;
+            height: stamp-t.preferred-height + 12px;
+            x: dir == 1 ? 28px : dir == 0 ? parent.width - self.width - 28px : (parent.width - self.width) / 2;
+            y: dir == 2 ? parent.height - self.height - 120px : 28px;
+            transform-rotation: dir == 1 ? -14deg : dir == 0 ? 14deg : 0deg;
+            border-width: 4px;
+            border-radius: 12px;
+            border-color: c;
+            stamp-t := Text {
+                text: stamp.dir == 1 ? "VU ✓" : stamp.dir == 0 ? "PAS VU ✕" : "STATUT ↑";
+                color: stamp.c;
+                font-size: 30px;
+                font-weight: 900;
+            }
+        }
+    }
+
+    ta := TouchArea {
+        enabled: !root.flying;
+        mouse-cursor: self.pressed ? grabbing : grab;
+        moved => {
+            if self.pressed {
+                if !root.dragging && (abs(self.mouse-x - self.pressed-x) > 8px || abs(self.mouse-y - self.pressed-y) > 8px) {
+                    root.dragging = true;
+                }
+                if root.dragging {
+                    root.off-x = self.mouse-x - self.pressed-x;
+                    root.off-y = self.mouse-y - self.pressed-y;
+                }
+            }
+        }
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel {
+                if root.dragging {
+                    root.dragging = false;
+                    root.release(e.kind == PointerEventKind.cancel ? -1 : root.hint);
+                } else if e.kind == PointerEventKind.up {
+                    root.expanded = !root.expanded;
+                }
+            }
+        }
+    }
+}

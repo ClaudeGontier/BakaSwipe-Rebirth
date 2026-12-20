@@ -48,12 +48,12 @@ pub fn plan(f: &Filters, rng: &mut Rng, caps: &HashMap<String, u32>) -> DeckQuer
         };
     }
     let types: Vec<&str> = f.media_types.iter().map(String::as_str).collect(); // BTreeSet => trié
-    let kind = if !types.is_empty() && types.iter().all(|t| RANKED_TYPES.contains(t)) && types.len() < RANKED_TYPES.len()
-    {
-        (*rng.pick(&types).unwrap()).to_owned()
-    } else {
-        "bypopularity".to_owned()
-    };
+    let kind =
+        if !types.is_empty() && types.iter().all(|t| RANKED_TYPES.contains(t)) && types.len() < RANKED_TYPES.len() {
+            (*rng.pick(&types).unwrap()).to_owned()
+        } else {
+            "bypopularity".to_owned()
+        };
     let d = depth(f.mode).min(caps.get(&kind).copied().unwrap_or(u32::MAX)).max(PAGE);
     let offset = rng.range(0, i64::from(d / PAGE)) as u32 * PAGE;
     DeckQuery::Ranking { kind, offset, limit: PAGE }
@@ -193,7 +193,13 @@ mod tests {
 
     #[test]
     fn filtrage_du_lot() {
-        let f = Filters { year_filter: true, year_min: 2000, year_max: 2010, media_types: types(&["tv", "movie"]), ..filters() };
+        let f = Filters {
+            year_filter: true,
+            year_min: 2000,
+            year_max: 2010,
+            media_types: types(&["tv", "movie"]),
+            ..filters()
+        };
         let batch = vec![
             anime(1, "tv", Some(2010)),
             anime(1, "tv", Some(2010)),  // doublon

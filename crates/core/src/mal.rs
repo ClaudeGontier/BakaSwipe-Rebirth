@@ -280,7 +280,13 @@ impl MalApi {
         let (limit, offset) = (limit.to_string(), offset.to_string());
         let url = self.url(
             "/anime/ranking",
-            &[("ranking_type", kind), ("limit", &limit), ("offset", &offset), ("fields", FIELDS), ("nsfw", bool_str(nsfw))],
+            &[
+                ("ranking_type", kind),
+                ("limit", &limit),
+                ("offset", &offset),
+                ("fields", FIELDS),
+                ("nsfw", bool_str(nsfw)),
+            ],
         );
         Ok(parse_nodes(&self.get_json(&url)?))
     }
@@ -298,7 +304,8 @@ impl MalApi {
     /// Liste complète de l'utilisateur (pagination suivie automatiquement).
     pub fn my_list(&self, full: bool) -> Result<Vec<ListEntry>> {
         let fields = if full { format!("list_status,{FIELDS}") } else { "list_status".to_owned() };
-        let mut next = Some(self.url("/users/@me/animelist", &[("fields", &fields), ("limit", "1000"), ("nsfw", "true")]));
+        let mut next =
+            Some(self.url("/users/@me/animelist", &[("fields", &fields), ("limit", "1000"), ("nsfw", "true")]));
         let mut out = Vec::new();
         while let Some(url) = next.take() {
             let j = self.get_json(&url)?;
@@ -312,7 +319,10 @@ impl MalApi {
                     status: field("status").and_then(Value::as_str).and_then(MalStatus::from_api),
                     score: field("score").and_then(Value::as_u64).unwrap_or(0).min(10) as u8,
                     watched: field("num_episodes_watched").and_then(Value::as_u64).unwrap_or(0) as u32,
-                    updated_at: field("updated_at").and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_owned),
+                    updated_at: field("updated_at")
+                        .and_then(Value::as_str)
+                        .filter(|s| !s.is_empty())
+                        .map(str::to_owned),
                 });
             }
             next = j
@@ -382,7 +392,11 @@ mod tests {
         assert_eq!(query_param(u, "code").as_deref(), Some("abc/def"));
         assert_eq!(query_param(u, "state").as_deref(), Some("xy~z"));
         assert_eq!(query_param(u, "error"), None);
-        assert_eq!(query_param("bakaswipe://oauth?error=access_denied&error_description=Non+merci", "error_description").as_deref(), Some("Non merci"));
+        assert_eq!(
+            query_param("bakaswipe://oauth?error=access_denied&error_description=Non+merci", "error_description")
+                .as_deref(),
+            Some("Non merci")
+        );
         assert_eq!(query_param("bakaswipe://oauth", "code"), None);
         assert_eq!(query_param("x://y?a=%", "a").as_deref(), Some("%"));
     }

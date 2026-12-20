@@ -34,16 +34,12 @@ impl Rng {
     }
 
     pub fn from_entropy() -> Rng {
-        let seed = secure_bytes(8)
-            .ok()
-            .and_then(|b| b.try_into().ok())
-            .map(u64::from_le_bytes)
-            .unwrap_or_else(|| {
-                std::time::SystemTime::now()
-                    .duration_since(std::time::UNIX_EPOCH)
-                    .map(|d| d.as_nanos() as u64)
-                    .unwrap_or(0x9E37_79B9_7F4A_7C15)
-            });
+        let seed = secure_bytes(8).ok().and_then(|b| b.try_into().ok()).map(u64::from_le_bytes).unwrap_or_else(|| {
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map(|d| d.as_nanos() as u64)
+                .unwrap_or(0x9E37_79B9_7F4A_7C15)
+        });
         Rng::seeded(seed)
     }
 

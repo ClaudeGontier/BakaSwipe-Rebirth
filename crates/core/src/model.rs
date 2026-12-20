@@ -25,9 +25,7 @@ fn non_blank(v: Option<&Value>) -> Option<String> {
 }
 
 fn names(v: Option<&Value>) -> Vec<String> {
-    v.and_then(Value::as_array)
-        .map(|a| a.iter().filter_map(|g| non_blank(g.get("name"))).collect())
-        .unwrap_or_default()
+    v.and_then(Value::as_array).map(|a| a.iter().filter_map(|g| non_blank(g.get("name"))).collect()).unwrap_or_default()
 }
 
 impl Anime {
@@ -42,11 +40,7 @@ impl Anime {
             title_en: non_blank(o.get("alternative_titles").and_then(|t| t.get("en"))),
             picture: non_blank(pic.and_then(|p| p.get("large")))
                 .or_else(|| non_blank(pic.and_then(|p| p.get("medium")))),
-            year: ss
-                .and_then(|s| s.get("year"))
-                .and_then(Value::as_i64)
-                .filter(|y| *y > 0)
-                .map(|y| y as i32),
+            year: ss.and_then(|s| s.get("year")).and_then(Value::as_i64).filter(|y| *y > 0).map(|y| y as i32),
             season: non_blank(ss.and_then(|s| s.get("season"))),
             mean: o.get("mean").and_then(Value::as_f64),
             episodes: o.get("num_episodes").and_then(Value::as_u64).unwrap_or(0) as u32,
@@ -259,10 +253,8 @@ pub fn score_label(s: u8) -> &'static str {
 
 /// Année courante (UTC), sans dépendance : suffisant pour borner les filtres.
 pub fn current_year() -> i32 {
-    let secs = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map(|d| d.as_secs() as i64)
-        .unwrap_or(0);
+    let secs =
+        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs() as i64).unwrap_or(0);
     year_from_unix(secs)
 }
 
@@ -316,7 +308,10 @@ mod tests {
     fn from_node_champs_absents() {
         let a = Anime::from_node(&json!({"id":1,"title":"X","main_picture":{"medium":"m.jpg"}})).unwrap();
         assert_eq!(a.picture.as_deref(), Some("m.jpg"));
-        assert_eq!((a.year, a.mean, a.title_en.as_deref(), a.synopsis.as_deref(), a.episodes), (None, None, None, None, 0));
+        assert_eq!(
+            (a.year, a.mean, a.title_en.as_deref(), a.synopsis.as_deref(), a.episodes),
+            (None, None, None, None, 0)
+        );
         assert_eq!(a.display_title(true), "X");
         assert_eq!(a.alt_title(true), None);
         assert!(Anime::from_node(&json!({"title":"sans id"})).is_none());
@@ -334,7 +329,16 @@ mod tests {
     #[test]
     fn type_key_normalise() {
         let key = |t: &str| Anime::from_node(&json!({"id":1,"media_type":t})).unwrap().type_key().to_owned();
-        for (t, k) in [("tv", "tv"), ("", "tv"), ("unknown", "tv"), ("tv_special", "special"), ("cm", "music"), ("pv", "music"), ("movie", "movie"), ("ona", "ona")] {
+        for (t, k) in [
+            ("tv", "tv"),
+            ("", "tv"),
+            ("unknown", "tv"),
+            ("tv_special", "special"),
+            ("cm", "music"),
+            ("pv", "music"),
+            ("movie", "movie"),
+            ("ona", "ona"),
+        ] {
             assert_eq!(key(t), k, "{t}");
         }
     }

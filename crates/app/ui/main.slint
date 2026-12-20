@@ -1,0 +1,163 @@
+import { Theme } from "theme.slint";
+import { AppState, EntryData, TabData, BarData, KV, FiltersData } from "state.slint";
+import { CardData } from "card.slint";
+import { LoginScreen, SwipeScreen, ListScreen, StatsScreen, SettingsScreen } from "screens.slint";
+import { ScoreDialog, StatusDialog, EditDialog } from "dialogs.slint";
+
+export { AppState, CardData, EntryData, TabData, BarData, KV, FiltersData }
+
+component NavItem inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> selected;
+    callback clicked;
+    horizontal-stretch: 1;
+    VerticalLayout {
+        alignment: center;
+        spacing: 4px;
+        HorizontalLayout {
+            alignment: center;
+            Rectangle {
+                width: 64px;
+                height: 32px;
+                border-radius: 16px;
+                background: root.selected ? Theme.cyan.with-alpha(0.22) : transparent;
+                animate background { duration: 150ms; }
+                Image {
+                    width: 24px;
+                    height: 24px;
+                    source: root.icon;
+                    colorize: root.selected ? Theme.cyan : Theme.text-dim;
+                }
+            }
+        }
+        Text {
+            text: root.label;
+            font-size: 12px;
+            font-weight: root.selected ? 700 : 500;
+            color: root.selected ? Theme.text : Theme.text-dim;
+            horizontal-alignment: center;
+        }
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component AppWindow inherits Window {
+    title: "BakaSwipe";
+    icon: @image-url("assets/logo.png");
+    background: Theme.night;
+    default-font-size: 15px;
+    preferred-width: 460px;
+    preferred-height: 860px;
+    min-width: 340px;
+    min-height: 560px;
+    forward-focus: keys;
+
+    property <length> top-inset: self.safe-area-insets.top;
+    property <length> bottom-inset: max(self.safe-area-insets.bottom, self.virtual-keyboard-size.height);
+    property <bool> any-dialog: AppState.swipe-dialog != 0 || AppState.edit-open;
+
+    keys := FocusScope {
+        key-pressed(e) => {
+            if e.text == Key.Escape || e.text == Key.Back {
+                if AppState.swipe-dialog != 0 { AppState.cancel-dialog(); return accept; }
+                if AppState.edit-open { AppState.cancel-edit(); return accept; }
+                return reject;
+            }
+            if root.any-dialog || !AppState.logged-in || AppState.tab != 0 { return reject; }
+            if e.text == Key.LeftArrow { AppState.request-swipe(0); return accept; }
+            if e.text == Key.RightArrow { AppState.request-swipe(1); return accept; }
+            if e.text == Key.UpArrow { AppState.request-swipe(2); return accept; }
+            if e.modifiers.control && (e.text == "z" || e.text == "Z" || e.text == "\u{1a}") { AppState.undo(); return accept; }
+            return reject;
+        }
+
+        if !AppState.logged-in: LoginScreen {
+            y: root.top-inset;
+            height: root.height - root.top-inset;
+            bottom-inset: root.bottom-inset;
+        }
+
+        if AppState.logged-in: VerticalLayout {
+            padding-top: root.top-inset;
+            // Sur grand écran (PC), contenu centré à largeur de téléphone confortable
+            Rectangle {
+                vertical-stretch: 1;
+                Rectangle {
+                    width: min(parent.width, AppState.tab == 0 ? 560px : 760px);
+                    x: (parent.width - self.width) / 2;
+                    height: parent.height;
+                    if AppState.tab == 0: SwipeScreen { width: 100%; height: 100%; }
+                    if AppState.tab == 1: ListScreen { width: 100%; height: 100%; }
+                    if AppState.tab == 2: StatsScreen { width: 100%; height: 100%; }
+                    if AppState.tab == 3: SettingsScreen { width: 100%; height: 100%; }
+                }
+            }
+            Rectangle {
+                height: 72px + max(0px, root.safe-area-insets.bottom);
+                background: Theme.surface-low;
+                HorizontalLayout {
+                    y: 0;
+                    height: 72px;
+                    padding-left: 8px;
+                    padding-right: 8px;
+                    for item[i] in [
+                        { label: "Swipe", icon: @image-url("icons/heart.svg") },
+                        { label: "Listes", icon: @image-url("icons/list.svg") },
+                        { label: "Stats", icon: @image-url("icons/star.svg") },
+                        { label: "Réglages", icon: @image-url("icons/gear.svg") },
+                    ]: NavItem {
+                        icon: item.icon;
+                        label: item.label;
+                        selected: AppState.tab == i;
+                        clicked => {
+                            AppState.tab = i;
+                            AppState.tab-changed(i);
+                            keys.focus();
+                        }
+                    }
+                }
+            }
+        }
+
+        if AppState.swipe-dialog == 1: ScoreDialog { }
+        if AppState.swipe-dialog == 2: StatusDialog { }
+        if AppState.edit-open: EditDialog { }
+
+        // Toast (snackbar)
+        toast := Rectangle {
+            property <bool> shown;
+            property <int> tick: AppState.toast-tick;
+            changed tick => { self.shown = AppState.toast != ""; }
+            visible: self.opacity > 0;
+            opacity: self.shown ? 1 : 0;
+            animate opacity { duration: 200ms; }
+            x: (root.width - self.width) / 2;
+            y: root.height - self.height - 92px - root.bottom-inset;
+            width: min(root.width - 32px, toast-t.preferred-width + 36px);
+            height: toast-t.preferred-height + 24px;
+            border-radius: 12px;
+            background: Theme.surface-highest;
+            drop-shadow-blur: 12px;
+            drop-shadow-color: #00000080;
+            toast-t := Text {
+                width: parent.width - 36px;
+                text: AppState.toast;
+                color: Theme.text;
+                font-size: 14px;
+                wrap: word-wrap;
+                horizontal-alignment: center;
+            }
+            Timer {
+                interval: 3500ms;
+                running: toast.shown;
+                triggered => { toast.shown = false; }
+            }
+        }
+    }
+
+    init => { keys.focus(); }
+}

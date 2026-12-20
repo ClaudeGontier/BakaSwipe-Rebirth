@@ -60,9 +60,10 @@ impl Config {
         let f = v.get("filters");
         let fb = |k: &str, def: bool| f.and_then(|f| f.get(k)).and_then(Value::as_bool).unwrap_or(def);
         let fi = |k: &str, def: i32| f.and_then(|f| f.get(k)).and_then(Value::as_i64).map(|n| n as i32).unwrap_or(def);
-        let types: Option<_> = f.and_then(|f| f.get("types")).and_then(Value::as_array).map(|a| {
-            a.iter().filter_map(Value::as_str).map(str::to_owned).collect::<std::collections::BTreeSet<_>>()
-        });
+        let types: Option<_> = f
+            .and_then(|f| f.get("types"))
+            .and_then(Value::as_array)
+            .map(|a| a.iter().filter_map(Value::as_str).map(str::to_owned).collect::<std::collections::BTreeSet<_>>());
         Config {
             client_id: s("client_id"),
             access_token: s("access_token"),
@@ -115,12 +116,13 @@ impl ConfigStore {
             .ok()
             .and_then(|t| serde_json::from_str::<Value>(&t).ok())
             .map(|v| Config::from_json(&v, year_max));
-        
+
         match loaded {
             Some(c) => ConfigStore { path, inner: Mutex::new(c) },
             None => {
                 let migrated = fallback();
-                let store = ConfigStore { path, inner: Mutex::new(migrated.clone().unwrap_or_else(|| Config::new(year_max))) };
+                let store =
+                    ConfigStore { path, inner: Mutex::new(migrated.clone().unwrap_or_else(|| Config::new(year_max))) };
                 if migrated.is_some() {
                     store.save();
                 }

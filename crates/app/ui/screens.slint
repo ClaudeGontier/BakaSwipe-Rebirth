@@ -1,0 +1,698 @@
+import { ScrollView, ListView } from "std-widgets.slint";
+import { Theme } from "theme.slint";
+import { Button, Chip, SwitchRow, IntSlider, TextField, Panel, KeyValue, Spinner, LinearProgress, RoundAction } from "widgets.slint";
+import { AnimeCard, SwipeCard } from "card.slint";
+import { AppState, FiltersData } from "state.slint";
+
+// ======================= Connexion =======================
+
+export component LoginScreen inherits Rectangle {
+    in property <length> bottom-inset;
+    background: Theme.night;
+    ScrollView {
+        VerticalLayout {
+            alignment: center;
+            padding: 28px;
+            padding-bottom: 28px + root.bottom-inset;
+            spacing: 6px;
+            HorizontalLayout {
+                alignment: center;
+                Rectangle {
+                    width: 168px;
+                    height: 168px;
+                    border-radius: 36px;
+                    clip: true;
+                    Image {
+                        source: @image-url("assets/logo.png");
+                        width: 100%;
+                        height: 100%;
+                        image-fit: cover;
+                    }
+                }
+            }
+            Rectangle { height: 14px; }
+            Text {
+                text: "BakaSwipe";
+                font-size: 38px;
+                font-weight: 900;
+                color: Theme.text;
+                horizontal-alignment: center;
+            }
+            Text {
+                text: "Swipe, note, et ta liste MAL se remplit toute seule.";
+                font-size: 16px;
+                color: Theme.text-dim;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+            Rectangle { height: 26px; }
+            HorizontalLayout {
+                alignment: center;
+                VerticalLayout {
+                    max-width: 520px;
+                    spacing: 6px;
+                    TextField {
+                        label: "MAL Client ID";
+                        text <=> AppState.client-id;
+                        accepted => { AppState.login(AppState.client-id); }
+                    }
+                    Text {
+                        text: "À créer sur myanimelist.net/apiconfig (type Android), redirect URL : " + AppState.redirect-uri;
+                        font-size: 12px;
+                        color: Theme.text-dim;
+                        wrap: word-wrap;
+                    }
+                    Rectangle { height: 14px; }
+                    Button {
+                        text: AppState.auth-busy ? "Connexion…" : "Se connecter avec MyAnimeList";
+                        enabled: !AppState.auth-busy;
+                        min-height: 52px;
+                        clicked => { AppState.login(AppState.client-id); }
+                    }
+                    if AppState.auth-error != "": Text {
+                        text: AppState.auth-error;
+                        color: Theme.red;
+                        font-size: 14px;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ======================= Swipe =======================
+
+export component SwipeScreen inherits Rectangle {
+    VerticalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        HorizontalLayout {
+            padding-top: 8px;
+            padding-bottom: 8px;
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Text {
+                    text: "BakaSwipe";
+                    font-size: Theme.font-title;
+                    font-weight: 900;
+                    color: Theme.text;
+                }
+                Text {
+                    text: AppState.deck-subtitle;
+                    font-size: 12px;
+                    color: Theme.text-dim;
+                }
+            }
+            Button {
+                text: "↶ Annuler";
+                kind: 2;
+                enabled: AppState.can-undo;
+                clicked => { AppState.undo(); }
+            }
+        }
+        deck := Rectangle {
+            vertical-stretch: 1;
+            property <bool> has-top: AppState.top-cards.length > 0;
+            property <float> top-progress: 0;
+            if !deck.has-top && (AppState.deck-loading || AppState.deck-error == ""): Spinner { }
+            if !deck.has-top && !AppState.deck-loading && AppState.deck-error != "": VerticalLayout {
+                alignment: center;
+                spacing: 12px;
+                padding: 24px;
+                Text {
+                    text: AppState.deck-error;
+                    color: Theme.text;
+                    font-size: 15px;
+                    horizontal-alignment: center;
+                    wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    alignment: center;
+                    Button {
+                        text: "Réessayer";
+                        clicked => { AppState.retry(); }
+                    }
+                }
+            }
+            // Carte de dessous : se rapproche à mesure qu'on tire celle du dessus
+            for next in AppState.next-cards: AnimeCard {
+                property <float> t: deck.top-progress;
+                data: next;
+                transform-scale: 0.94 + 0.06 * t;
+                y: 14px * (1 - t);
+                opacity: 0.7 + 0.3 * t;
+            }
+            for top in AppState.top-cards: card := SwipeCard {
+                data: top;
+                reset-tick: AppState.reset-tick;
+                fly-tick: AppState.fly-tick;
+                fly-dir: AppState.fly-dir;
+                init => { deck.top-progress = 0; }
+                changed progress => { deck.top-progress = self.progress; }
+                swiped(dir) => { AppState.swiped(dir); }
+            }
+        }
+        HorizontalLayout {
+            padding-top: 14px;
+            padding-bottom: 14px;
+            alignment: space-around;
+            RoundAction {
+                symbol: "✕";
+                color: Theme.red;
+                size: 60px;
+                label: "Pas vu";
+                enabled: deck.has-top;
+                clicked => { AppState.request-swipe(0); }
+            }
+            RoundAction {
+                symbol: "↑";
+                color: Theme.star;
+                size: 50px;
+                label: "Statut";
+                enabled: deck.has-top;
+                clicked => { AppState.request-swipe(2); }
+            }
+            RoundAction {
+                symbol: "✓";
+                color: Theme.green;
+                size: 60px;
+                label: "Vu";
+                enabled: deck.has-top;
+                clicked => { AppState.request-swipe(1); }
+            }
+        }
+    }
+}
+
+// ======================= Listes =======================
+
+component EntryRow inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <image> poster;
+    in property <int> score;
+    callback clicked;
+    height: 92px;
+    border-radius: 16px;
+    background: ta.has-hover ? Theme.surface-high : Theme.surface;
+    HorizontalLayout {
+        padding: 8px;
+        spacing: 12px;
+        Rectangle {
+            width: 54px;
+            border-radius: 10px;
+            clip: true;
+            background: Theme.surface-highest;
+            Image {
+                width: 100%;
+                height: 100%;
+                source: root.poster;
+                image-fit: cover;
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 4px;
+            horizontal-stretch: 1;
+            Text {
+                text: root.title;
+                color: Theme.text;
+                font-size: 15px;
+                font-weight: 600;
+                wrap: word-wrap;
+                overflow: elide;
+                max-height: 40px;
+            }
+            Text {
+                text: root.subtitle;
+                color: Theme.text-dim;
+                font-size: 12px;
+                overflow: elide;
+            }
+        }
+        if root.score > 0: Rectangle {
+            width: 42px;
+            height: 42px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 12px;
+            background: Theme.star.with-alpha(0.16);
+            Text {
+                text: root.score;
+                color: Theme.star;
+                font-weight: 900;
+                font-size: 16px;
+            }
+        }
+    }
+    ta := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component ListScreen inherits Rectangle {
+    VerticalLayout {
+        Flickable {
+            height: 50px;
+            content-width: tabs.preferred-width;
+            tabs := HorizontalLayout {
+                padding-left: 8px;
+                padding-right: 8px;
+                for t[i] in AppState.list-tabs: Rectangle {
+                    width: tl.preferred-width + 24px;
+                    tl := Text {
+                        text: t.label + " (" + t.count + ")";
+                        color: AppState.list-tab == i ? Theme.cyan : Theme.text-dim;
+                        font-size: 14px;
+                        font-weight: 600;
+                    }
+                    Rectangle {
+                        y: parent.height - 3px;
+                        height: 3px;
+                        width: parent.width - 16px;
+                        border-radius: 2px;
+                        background: AppState.list-tab == i ? Theme.cyan : transparent;
+                    }
+                    TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            AppState.list-tab = i;
+                            AppState.list-changed();
+                        }
+                    }
+                }
+            }
+        }
+        Rectangle {
+            height: 1px;
+            background: Theme.outline-variant;
+        }
+        if AppState.library-loading: LinearProgress { }
+        HorizontalLayout {
+            padding: 12px;
+            padding-bottom: 6px;
+            spacing: 8px;
+            TextField {
+                placeholder: "Rechercher…";
+                text <=> AppState.list-query;
+                edited => { AppState.list-changed(); }
+            }
+            Button {
+                text: "↻";
+                kind: 2;
+                font-size: 20px;
+                width: 52px;
+                clicked => { AppState.refresh-library(); }
+            }
+        }
+        HorizontalLayout {
+            padding-left: 12px;
+            padding-right: 12px;
+            padding-bottom: 6px;
+            spacing: 6px;
+            alignment: start;
+            for s[i] in ["Récent", "Note", "Titre", "Année"]: Chip {
+                text: s;
+                selected: AppState.list-sort == i;
+                clicked => {
+                    AppState.list-sort = i;
+                    AppState.list-changed();
+                }
+            }
+        }
+        if AppState.entries.length == 0 && !AppState.library-loading: Rectangle {
+            vertical-stretch: 1;
+            Text {
+                text: "Rien ici pour l'instant";
+                color: Theme.text-dim;
+                font-size: 15px;
+            }
+        }
+        if AppState.entries.length > 0 || AppState.library-loading: ListView {
+            vertical-stretch: 1;
+            for e in AppState.entries: Rectangle {
+                height: 100px;
+                EntryRow {
+                    x: 12px;
+                    y: 4px;
+                    width: parent.width - 24px;
+                    title: e.title;
+                    subtitle: e.subtitle;
+                    poster: e.poster;
+                    score: e.score;
+                    init => { AppState.need-image(e.poster-url); }
+                    clicked => { AppState.edit-entry(e.id); }
+                }
+            }
+        }
+    }
+}
+
+// ======================= Stats =======================
+
+component BigStat inherits Rectangle {
+    in property <string> value;
+    in property <string> label;
+    in property <color> value-color: Theme.text;
+    background: Theme.surface;
+    border-radius: 18px;
+    horizontal-stretch: 1;
+    VerticalLayout {
+        padding: 14px;
+        spacing: 2px;
+        Text {
+            text: root.value;
+            font-size: 24px;
+            font-weight: 900;
+            color: root.value-color;
+            overflow: elide;
+        }
+        Text {
+            text: root.label;
+            font-size: 12px;
+            color: Theme.text-dim;
+            wrap: word-wrap;
+        }
+    }
+}
+
+export component StatsScreen inherits Rectangle {
+    if !AppState.stats-ready: Spinner { }
+    if AppState.stats-ready: ScrollView {
+        VerticalLayout {
+            padding: 16px;
+            spacing: 14px;
+            Text {
+                text: AppState.stats-title;
+                font-size: Theme.font-title;
+                font-weight: 900;
+                color: Theme.text;
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                BigStat {
+                    value: AppState.stat-count;
+                    label: "dans ta liste";
+                }
+                BigStat {
+                    value: AppState.stat-mean;
+                    label: "note moyenne";
+                    value-color: Theme.star;
+                }
+                BigStat {
+                    value: AppState.stat-episodes;
+                    label: "épisodes vus";
+                    value-color: Theme.cyan;
+                }
+            }
+            Panel {
+                title: "Par statut";
+                for kv in AppState.stat-status: KeyValue {
+                    key: kv.key;
+                    value: kv.value;
+                }
+            }
+            Panel {
+                title: "Répartition des notes";
+                if !AppState.stat-has-scores: Text {
+                    text: "Aucune note pour l'instant";
+                    color: Theme.text-dim;
+                    font-size: 14px;
+                }
+                for b in AppState.stat-bars: HorizontalLayout {
+                    spacing: 10px;
+                    height: 24px;
+                    Text {
+                        text: b.score;
+                        width: 26px;
+                        color: Theme.text;
+                        font-weight: 700;
+                        horizontal-alignment: right;
+                        vertical-alignment: center;
+                    }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        Rectangle {
+                            x: 0;
+                            width: parent.width * b.ratio;
+                            height: 18px;
+                            border-radius: 6px;
+                            background: b.count > 0 ? Theme.star : transparent;
+                        }
+                    }
+                    Text {
+                        text: b.count;
+                        width: 34px;
+                        color: Theme.text-dim;
+                        vertical-alignment: center;
+                    }
+                }
+                if AppState.stat-has-scores: Text {
+                    text: AppState.stat-top-score;
+                    font-size: 12px;
+                    color: Theme.text-dim;
+                }
+            }
+            if AppState.stat-genres.length > 0: Panel {
+                title: "Genres favoris (Completed)";
+                for kv in AppState.stat-genres: KeyValue {
+                    key: kv.key;
+                    value: kv.value;
+                }
+            }
+            if AppState.stat-decades.length > 0: Panel {
+                title: "Par décennie (Completed)";
+                for kv in AppState.stat-decades: KeyValue {
+                    key: kv.key;
+                    value: kv.value;
+                }
+            }
+        }
+    }
+}
+
+// ======================= Réglages =======================
+
+component Section inherits Text {
+    font-size: 17px;
+    font-weight: 700;
+    color: Theme.text;
+}
+
+component Divider inherits Rectangle {
+    height: 1px;
+    background: Theme.outline-variant;
+}
+
+export component SettingsScreen inherits Rectangle {
+    // Copie locale modifiable ; « Appliquer » l'envoie à l'app
+    property <FiltersData> f: AppState.applied-filters;
+    property <bool> dirty: f != AppState.applied-filters;
+    property <int> type-count: (f.tv ? 1 : 0) + (f.movie ? 1 : 0) + (f.ova ? 1 : 0) + (f.ona ? 1 : 0) + (f.special ? 1 : 0) + (f.music ? 1 : 0);
+
+    ScrollView {
+        VerticalLayout {
+            padding: 16px;
+            spacing: 12px;
+            Text {
+                text: "Tirage des animes";
+                font-size: Theme.font-title;
+                font-weight: 900;
+                color: Theme.text;
+            }
+            Section { text: "Mode"; }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                for m[i] in ["Populaires", "Mix", "Full random"]: Chip {
+                    text: m;
+                    selected: root.f.mode == i;
+                    clicked => { root.f.mode = i; }
+                }
+            }
+            Text {
+                text: root.f.mode == 0 ? "Que des animes connus (top popularité)."
+                    : root.f.mode == 1 ? "Populaires + moins connus, bon équilibre."
+                    : "N'importe quoi du catalogue MAL, obscur inclus.";
+                font-size: 13px;
+                color: Theme.text-dim;
+                wrap: word-wrap;
+            }
+            Divider { }
+            SwitchRow {
+                text: "Filtrer par année de sortie";
+                checked: root.f.year-filter;
+                toggled(v) => { root.f.year-filter = v; }
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                Text {
+                    text: "De";
+                    width: 28px;
+                    color: Theme.text-dim;
+                    vertical-alignment: center;
+                }
+                IntSlider {
+                    horizontal-stretch: 1;
+                    minimum: 1960;
+                    maximum: AppState.max-year;
+                    value: root.f.year-min;
+                    enabled: root.f.year-filter;
+                    changed(v) => {
+                        root.f.year-min = v;
+                        if root.f.year-max < v { root.f.year-max = v; }
+                    }
+                }
+                Text {
+                    text: root.f.year-min;
+                    width: 44px;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                }
+            }
+            HorizontalLayout {
+                spacing: 10px;
+                Text {
+                    text: "À";
+                    width: 28px;
+                    color: Theme.text-dim;
+                    vertical-alignment: center;
+                }
+                IntSlider {
+                    horizontal-stretch: 1;
+                    minimum: 1960;
+                    maximum: AppState.max-year;
+                    value: root.f.year-max;
+                    enabled: root.f.year-filter;
+                    changed(v) => {
+                        root.f.year-max = v;
+                        if root.f.year-min > v { root.f.year-min = v; }
+                    }
+                }
+                Text {
+                    text: root.f.year-max;
+                    width: 44px;
+                    color: Theme.text;
+                    vertical-alignment: center;
+                }
+            }
+            Text {
+                text: root.f.year-filter ? "Sortis entre " + root.f.year-min + " et " + root.f.year-max : "Toutes les années";
+                color: Theme.text-dim;
+                font-size: 14px;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Button {
+                    text: "Avant 2000";
+                    kind: 1;
+                    font-size: 13px;
+                    clicked => { root.f.year-filter = true; root.f.year-min = 1960; root.f.year-max = 1999; }
+                }
+                Button {
+                    text: "2000–2015";
+                    kind: 1;
+                    font-size: 13px;
+                    clicked => { root.f.year-filter = true; root.f.year-min = 2000; root.f.year-max = 2015; }
+                }
+                Button {
+                    text: "Après 2015";
+                    kind: 1;
+                    font-size: 13px;
+                    clicked => { root.f.year-filter = true; root.f.year-min = 2016; root.f.year-max = AppState.max-year; }
+                }
+            }
+            Divider { }
+            Section { text: "Formats"; }
+            // Au moins un format reste coché
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Chip {
+                    text: "TV";
+                    selected: root.f.tv;
+                    clicked => { if !root.f.tv || root.type-count > 1 { root.f.tv = !root.f.tv; } }
+                }
+                Chip {
+                    text: "MOVIE";
+                    selected: root.f.movie;
+                    clicked => { if !root.f.movie || root.type-count > 1 { root.f.movie = !root.f.movie; } }
+                }
+                Chip {
+                    text: "OVA";
+                    selected: root.f.ova;
+                    clicked => { if !root.f.ova || root.type-count > 1 { root.f.ova = !root.f.ova; } }
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Chip {
+                    text: "ONA";
+                    selected: root.f.ona;
+                    clicked => { if !root.f.ona || root.type-count > 1 { root.f.ona = !root.f.ona; } }
+                }
+                Chip {
+                    text: "SPECIAL";
+                    selected: root.f.special;
+                    clicked => { if !root.f.special || root.type-count > 1 { root.f.special = !root.f.special; } }
+                }
+                Chip {
+                    text: "MUSIC";
+                    selected: root.f.music;
+                    clicked => { if !root.f.music || root.type-count > 1 { root.f.music = !root.f.music; } }
+                }
+            }
+            Divider { }
+            SwitchRow {
+                text: "Titres anglais";
+                checked: root.f.english;
+                toggled(v) => { root.f.english = v; }
+            }
+            SwitchRow {
+                text: "Inclure le contenu NSFW";
+                checked: root.f.nsfw;
+                toggled(v) => { root.f.nsfw = v; }
+            }
+            Button {
+                text: "Appliquer";
+                enabled: root.dirty;
+                min-height: 50px;
+                clicked => { AppState.apply-filters(root.f); }
+            }
+            Divider { }
+            Section { text: "Compte"; }
+            Text {
+                text: "Connecté en tant que " + (AppState.user-name == "" ? "…" : AppState.user-name);
+                color: Theme.text;
+                font-size: 15px;
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                alignment: start;
+                Button {
+                    text: "Déconnexion";
+                    kind: 1;
+                    clicked => { AppState.logout(); }
+                }
+                Button {
+                    text: "Vider les « Pas vu » (" + AppState.skipped-count + ")";
+                    kind: 2;
+                    accent: Theme.red;
+                    enabled: AppState.skipped-count > 0;
+                    clicked => { AppState.clear-skipped(); }
+                }
+            }
+            Text {
+                text: "BakaSwipe " + AppState.version + " · GPLv3";
+                color: Theme.text-faint;
+                font-size: 12px;
+                horizontal-alignment: center;
+            }
+        }
+    }
+}

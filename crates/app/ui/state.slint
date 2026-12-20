@@ -1,0 +1,148 @@
+// État partagé entre l'UI et Rust (lu par tous les écrans, alimenté par src/app.rs).
+import { CardData } from "card.slint";
+
+export struct EntryData {
+    id: int,
+    title: string,
+    subtitle: string,
+    poster: image,
+    poster-url: string,
+    score: int,
+}
+
+export struct TabData {
+    label: string,
+    count: int,
+}
+
+export struct BarData {
+    score: int,
+    count: int,
+    ratio: float,
+}
+
+export struct KV {
+    key: string,
+    value: string,
+}
+
+export struct FiltersData {
+    mode: int,
+    year-filter: bool,
+    year-min: int,
+    year-max: int,
+    tv: bool,
+    movie: bool,
+    ova: bool,
+    ona: bool,
+    special: bool,
+    music: bool,
+    nsfw: bool,
+    english: bool,
+}
+
+export global AppState {
+    // --- Général ---
+    in property <bool> logged-in;
+    in-out property <int> tab;
+    in property <string> toast;
+    in property <int> toast-tick;
+    in property <string> user-name;
+    in property <bool> desktop;
+    callback tab-changed(int);
+    // Une ligne de liste visible demande son affiche (ListView n'instancie que les lignes visibles)
+    callback need-image(string);
+
+    // --- Connexion ---
+    in-out property <string> client-id;
+    in property <string> auth-error;
+    in property <bool> auth-busy;
+    in property <string> redirect-uri;
+    callback login(string);
+
+    // --- Swipe ---
+    in property <[CardData]> top-cards;
+    in property <[CardData]> next-cards;
+    in property <bool> deck-loading;
+    in property <string> deck-error;
+    in property <bool> can-undo;
+    in property <string> deck-subtitle;
+    in property <int> reset-tick;
+    in property <int> fly-tick;
+    in property <int> fly-dir;
+    callback swiped(int);
+    callback request-swipe(int);
+    callback undo();
+    callback retry();
+
+    // --- Dialogues du swipe : 0 aucun, 1 note (Completed), 2 statut ---
+    in property <int> swipe-dialog;
+    in property <string> dialog-title;
+    callback confirm-completed(int);
+    callback pick-status(int);
+    callback cancel-dialog();
+
+    // --- Listes ---
+    in property <[TabData]> list-tabs;
+    in-out property <int> list-tab;
+    in-out property <int> list-sort;
+    in-out property <string> list-query;
+    in property <[EntryData]> entries;
+    in property <bool> library-loading;
+    callback list-changed();
+    callback refresh-library();
+    callback edit-entry(int);
+
+    // --- Dialogue d'édition (statut 0..4 = Completed, Watching, Plan, On-Hold, Dropped ; 5 = retirer) ---
+    in property <bool> edit-open;
+    in property <string> edit-title;
+    in property <bool> edit-is-skipped;
+    in property <int> edit-status;
+    in property <int> edit-score;
+    callback save-edit(int, int);
+    callback cancel-edit();
+
+    // --- Stats ---
+    in property <bool> stats-ready;
+    in property <string> stats-title;
+    in property <string> stat-count;
+    in property <string> stat-mean;
+    in property <string> stat-episodes;
+    in property <[KV]> stat-status;
+    in property <[BarData]> stat-bars;
+    in property <bool> stat-has-scores;
+    in property <string> stat-top-score;
+    in property <[KV]> stat-genres;
+    in property <[KV]> stat-decades;
+
+    // --- Réglages ---
+    in property <FiltersData> applied-filters;
+    in property <int> max-year;
+    in property <int> skipped-count;
+    in property <string> version;
+    callback apply-filters(FiltersData);
+    callback logout();
+    callback clear-skipped();
+
+    // Fonctions utilitaires
+    pure public function status-label(s: int) -> string {
+        if s == 0 { return "Completed"; }
+        if s == 1 { return "Watching"; }
+        if s == 2 { return "Plan to Watch"; }
+        if s == 3 { return "On-Hold"; }
+        return "Dropped";
+    }
+    pure public function score-label(s: int) -> string {
+        if s == 10 { return "Chef-d'œuvre"; }
+        if s == 9 { return "Excellent"; }
+        if s == 8 { return "Très bon"; }
+        if s == 7 { return "Bon"; }
+        if s == 6 { return "Correct"; }
+        if s == 5 { return "Moyen"; }
+        if s == 4 { return "Mauvais"; }
+        if s == 3 { return "Très mauvais"; }
+        if s == 2 { return "Horrible"; }
+        if s == 1 { return "Catastrophique"; }
+        return "Sans note";
+    }
+}

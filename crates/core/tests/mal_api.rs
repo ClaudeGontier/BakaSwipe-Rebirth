@@ -97,7 +97,9 @@ impl FakeServer {
     /// Réponses scriptées dans l'ordre.
     fn scripted(responses: Vec<Resp>) -> FakeServer {
         let q = Arc::new(Mutex::new(responses.into_iter()));
-        FakeServer::start(Arc::new(move |_, _| q.lock().unwrap().next().unwrap_or_else(|| resp(599, "plus de réponse"))))
+        FakeServer::start(Arc::new(move |_, _| {
+            q.lock().unwrap().next().unwrap_or_else(|| resp(599, "plus de réponse"))
+        }))
     }
 
     fn requests(&self) -> Vec<Req> {
@@ -215,10 +217,12 @@ fn refresh_concurrent_un_seul_appel() {
         }
     }));
     let a = Arc::new(api(&s, MemTokens::new("AT1", "RT1")));
-    let handles: Vec<_> = (0..4).map(|_| {
-        let a = a.clone();
-        std::thread::spawn(move || a.me())
-    }).collect();
+    let handles: Vec<_> = (0..4)
+        .map(|_| {
+            let a = a.clone();
+            std::thread::spawn(move || a.me())
+        })
+        .collect();
     for h in handles {
         assert_eq!(h.join().unwrap().unwrap(), "ok");
     }
@@ -253,10 +257,7 @@ fn pas_de_reessai_sur_erreur_client() {
 #[test]
 fn token_post_jamais_reessaye() {
     let s = FakeServer::scripted(vec![resp(503, ""), resp(200, TOKEN_OK)]);
-    assert!(matches!(
-        api(&s, MemTokens::new("", "")).exchange_code("c", "v"),
-        Err(MalError::Http { code: 503, .. })
-    ));
+    assert!(matches!(api(&s, MemTokens::new("", "")).exchange_code("c", "v"), Err(MalError::Http { code: 503, .. })));
     assert_eq!(s.requests().len(), 1);
 }
 
@@ -284,12 +285,18 @@ fn ma_liste_suit_la_pagination() {
     let b = base.clone();
     let s = FakeServer::start(Arc::new(move |r, _| {
         if r.path.contains("offset=1") {
-            resp(200, r#"{"data":[{"node":{"id":2,"title":"B"},"list_status":{"status":"plan_to_watch","score":0}}],"paging":{}}"#)
+            resp(
+                200,
+                r#"{"data":[{"node":{"id":2,"title":"B"},"list_status":{"status":"plan_to_watch","score":0}}],"paging":{}}"#,
+            )
         } else {
             let next = format!("{}/v2/users/@me/animelist?offset=1", b.get().unwrap());
-            resp(200, &format!(
-                r#"{{"data":[{{"node":{{"id":1,"title":"A"}},"list_status":{{"status":"completed","score":9,"num_episodes_watched":12,"updated_at":"2026-01-01T00:00:00+00:00"}}}}],"paging":{{"next":"{next}"}}}}"#
-            ))
+            resp(
+                200,
+                &format!(
+                    r#"{{"data":[{{"node":{{"id":1,"title":"A"}},"list_status":{{"status":"completed","score":9,"num_episodes_watched":12,"updated_at":"2026-01-01T00:00:00+00:00"}}}}],"paging":{{"next":"{next}"}}}}"#
+                ),
+            )
         }
     }));
     base.set(s.base.clone()).unwrap();
@@ -321,7 +328,8 @@ fn echange_du_code() {
 
 #[test]
 fn classement_et_saison() {
-    let nodes = r#"{"data":[{"node":{"id":1,"title":"A","media_type":"movie"}},{"node":{"id":2,"title":"B"}}],"paging":{}}"#;
+    let nodes =
+        r#"{"data":[{"node":{"id":1,"title":"A","media_type":"movie"}},{"node":{"id":2,"title":"B"}}],"paging":{}}"#;
     let s = FakeServer::scripted(vec![resp(200, nodes), resp(200, nodes)]);
     let a = api(&s, MemTokens::new("AT1", "RT1"));
     assert_eq!(a.ranking("movie", 50, 100, false).unwrap().len(), 2);
