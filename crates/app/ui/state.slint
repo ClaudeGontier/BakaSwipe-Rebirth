@@ -50,6 +50,8 @@ export global AppState {
     in property <string> user-name;
     in property <bool> desktop;
     callback tab-changed(int);
+    // Android : bouton Retour sur l'écran principal
+    callback minimize();
     // Une ligne de liste visible demande son affiche (ListView n'instancie que les lignes visibles)
     callback need-image(string);
 

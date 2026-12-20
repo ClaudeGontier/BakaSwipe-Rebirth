@@ -26,6 +26,8 @@ pub trait Platform {
     }
     /// Raccourcis clavier affichés, fenêtre redimensionnable…
     fn desktop(&self) -> bool;
+    /// Retour sur l'écran principal (Android : app en arrière-plan, comme le fait Android 12+).
+    fn minimize(&self) {}
 }
 
 /// Client ID MAL intégré au build (`MAL_CLIENT_ID=... cargo build`), sinon saisi au login.

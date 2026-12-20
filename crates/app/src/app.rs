@@ -1010,6 +1010,7 @@ fn wire(ui: &AppWindow) {
     let g = ui.global::<AppState>();
     g.on_login(|cid| with_app(|a| a.login(&cid)));
     g.on_tab_changed(|t| with_app(|a| a.tab_changed(t)));
+    g.on_minimize(|| with_app(|a| a.platform.minimize()));
     g.on_need_image(|url| with_app(|a| a.need_image(url)));
     g.on_swiped(|d| with_app(|a| a.swiped(d)));
     g.on_request_swipe(|d| with_app(|a| a.request_swipe(d)));
