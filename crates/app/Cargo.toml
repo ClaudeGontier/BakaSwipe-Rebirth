@@ -1,0 +1,27 @@
+[package]
+name = "bakaswipe"
+description = "Remplis ta liste MyAnimeList en swipant"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+rust-version.workspace = true
+
+[[bin]]
+name = "bakaswipe"
+path = "src/main.rs"
+
+[dependencies]
+bakaswipe-core.workspace = true
+ureq.workspace = true
+image = { version = "0.25.10", default-features = false, features = ["jpeg", "png", "webp"] }
+
+[target.'cfg(not(target_os = "android"))'.dependencies]
+# Linux : Wayland natif uniquement (pas de X11), rendu OpenGL (femtovg)
+slint = { version = "1.19.1", default-features = false, features = ["std", "compat-1-2", "accessibility", "backend-winit-wayland", "renderer-femtovg"] }
+
+[target.'cfg(target_os = "android")'.dependencies]
+slint = { version = "1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-android-activity-06", "renderer-femtovg"] }
+
+[build-dependencies]
+slint-build = "1.19.1"
