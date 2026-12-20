@@ -55,6 +55,8 @@ BAKASWIPE_API_BASE=http://127.0.0.1:8765/v2 BAKASWIPE_OAUTH_BASE=http://127.0.0.
 ```
 (Android: same variables when building the APK + `adb reverse tcp:8765 tcp:8765`.)
 
+**Debugging MAL issues**: `BAKASWIPE_DEBUG=1 bakaswipe` prints every MAL request and answer (tokens excluded).
+
 **CI** (GitHub Actions): every push runs the tests and builds the APK and the Linux archive as artifacts.
 A push to `main` with a version (`Cargo.toml`) that isn't tagged yet creates the `vX.Y.Z` release: APK, Linux archive,
 and the matching `CHANGELOG.md` section as description.

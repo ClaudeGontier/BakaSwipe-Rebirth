@@ -52,6 +52,21 @@ impl fmt::Display for MalError {
 
 impl std::error::Error for MalError {}
 
+/// `BAKASWIPE_DEBUG=1`: logs every MAL request and its outcome to stderr (tokens are never printed).
+pub fn debug(msg: impl FnOnce() -> String) {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    if *ON.get_or_init(|| std::env::var_os("BAKASWIPE_DEBUG").is_some_and(|v| !v.is_empty() && v != "0")) {
+        eprintln!("bakaswipe[debug] {}", msg());
+    }
+}
+
+fn debug_result(what: &str, r: &Result<String>) {
+    debug(|| match r {
+        Ok(txt) => format!("{what} -> OK {}", txt.chars().take(300).collect::<String>()),
+        Err(e) => format!("{what} -> ERROR {e:?}"),
+    });
+}
+
 pub type Result<T> = std::result::Result<T, MalError>;
 
 /// Where the client reads/writes tokens (config file in production, memory in tests).
@@ -170,7 +185,10 @@ impl MalApi {
 
     fn token_request(&self, form: &[(&str, &str)]) -> Result<()> {
         let url = format!("{}/token", self.oauth_base);
-        let txt = self.execute(false, &|| self.agent.post(&url).send_form(form.iter().copied()))?;
+        let r = self.execute(false, &|| self.agent.post(&url).send_form(form.iter().copied()));
+        let grant = form.iter().find(|(k, _)| *k == "grant_type").map_or("", |(_, v)| *v);
+        debug(|| format!("POST {url} grant_type={grant} -> {}", if r.is_ok() { "OK" } else { "ERROR" }));
+        let txt = r?;
         let j: Value = serde_json::from_str(&txt).map_err(|e| MalError::Parse(e.to_string()))?;
         let access = j
             .get("access_token")
@@ -262,7 +280,12 @@ impl MalApi {
     }
 
     fn get_json(&self, url: &str) -> Result<Value> {
-        let txt = self.call(&|auth| self.agent.get(url).header("Authorization", auth).call())?;
+        let r = self.call(&|auth| self.agent.get(url).header("Authorization", auth).call());
+        debug(|| match &r {
+            Ok(txt) => format!("GET {url} -> OK ({} bytes)", txt.len()),
+            Err(e) => format!("GET {url} -> ERROR {e:?}"),
+        });
+        let txt = r?;
         serde_json::from_str(&txt).map_err(|e| MalError::Parse(e.to_string()))
     }
 
@@ -349,8 +372,10 @@ impl MalApi {
             form.push(("num_watched_episodes", w));
         }
         // PUT + form body, as in MAL's own documentation.
-        let txt =
-            self.call(&|auth| self.agent.put(&url).header("Authorization", auth).send_form(form.iter().copied()))?;
+        let r = self.call(&|auth| self.agent.put(&url).header("Authorization", auth).send_form(form.iter().copied()));
+        let body: Vec<String> = form.iter().map(|(k, v)| format!("{k}={v}")).collect();
+        debug_result(&format!("PUT {url} {}", body.join("&")), &r);
+        let txt = r?;
         // MAL answers with the stored list status: check that the update was really applied.
         let v: Value = serde_json::from_str(&txt).map_err(|e| MalError::Parse(e.to_string()))?;
         let got_status = v.get("status").and_then(Value::as_str).unwrap_or_default();
@@ -364,7 +389,9 @@ impl MalApi {
     /// "Not watched" = no status on MAL => entry deletion. 404 = already gone, OK.
     pub fn delete_status(&self, id: u32) -> Result<()> {
         let url = format!("{}/anime/{id}/my_list_status", self.api_base);
-        match self.call(&|auth| self.agent.delete(&url).header("Authorization", auth).call()) {
+        let r = self.call(&|auth| self.agent.delete(&url).header("Authorization", auth).call());
+        debug_result(&format!("DELETE {url}"), &r);
+        match r {
             Ok(_) | Err(MalError::Http { code: 404, .. }) => Ok(()),
             Err(e) => Err(e),
         }

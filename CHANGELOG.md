@@ -1,5 +1,11 @@
 # Changelog
 
+## v2.0.3
+
+### Changes
+- **Debug mode**: run `BAKASWIPE_DEBUG=1 bakaswipe` to print every MAL request (method, URL, form fields) and
+  MAL's answer to the terminal, along with the UI action that triggered each write. Tokens are never printed.
+
 ## v2.0.2
 
 ### Fixes

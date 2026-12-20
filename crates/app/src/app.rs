@@ -591,12 +591,14 @@ impl App {
 
     fn confirm_completed(self: &Rc<Self>, score: i32) {
         let Some(a) = self.close_swipe_dialog() else { return };
+        mal::debug(|| format!("ui: swipe right confirmed, anime {} score {score}", a.id));
         let watched = (a.episodes > 0).then_some(a.episodes);
         self.swipe_write(a, MalStatus::Completed, Some(score.clamp(0, 10) as u8), watched);
     }
 
     fn pick_status(self: &Rc<Self>, s: i32) {
         let Some(a) = self.close_swipe_dialog() else { return };
+        mal::debug(|| format!("ui: swipe up, anime {} status index {s}", a.id));
         match MalStatus::ALL.get(s as usize) {
             Some(st) if s > 0 => self.swipe_write(a, *st, None, None),
             _ => self.with_ui(|_, g| g.set_reset_tick(g.get_reset_tick() + 1)),
@@ -654,6 +656,7 @@ impl App {
 
     fn undo(self: &Rc<Self>) {
         let Some((a, status)) = self.st.borrow_mut().last.take() else { return };
+        mal::debug(|| format!("ui: undo, anime {}", a.id));
         if status.is_none() {
             self.remove_skipped(a.id);
         } else {
@@ -846,6 +849,7 @@ impl App {
     /// status 0..4 = MalStatus::ALL, 5 = remove (from MAL, or from Not watched for a local entry).
     fn save_edit(self: &Rc<Self>, status: i32, score: i32) {
         let Some(e) = self.st.borrow_mut().editing.take() else { return };
+        mal::debug(|| format!("ui: edit saved, anime {} status index {status} score {score}", e.anime.id));
         self.with_ui(|_, g| g.set_edit_open(false));
         let status = MalStatus::ALL.get(status.max(0) as usize).copied();
         let a = e.anime;

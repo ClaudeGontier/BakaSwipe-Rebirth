@@ -109,7 +109,9 @@ class H(BaseHTTPRequestHandler):
 
     def form(self):
         n = int(self.headers.get("Content-Length") or 0)
-        return dict(urllib.parse.parse_qsl(self.rfile.read(n).decode()))
+        body = self.rfile.read(n).decode()
+        sys.stderr.write(f"fakemal: {self.command} body: {body}\n")
+        return dict(urllib.parse.parse_qsl(body))
 
     def do_GET(self):
         u = urllib.parse.urlparse(self.path)
