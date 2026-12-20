@@ -83,7 +83,7 @@ fun SwipeScreen(vm: AppViewModel) {
                 top == null -> Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(vm.deckError ?: "", textAlign = TextAlign.Center)
                     Spacer(Modifier.height(12.dp))
-                    Button(onClick = { vm.refill(force = true) }) { Text("Réessayer") }
+                    Button(onClick = { vm.retry() }) { Text("Réessayer") }
                 }
                 else -> {
                     if (next != null) {

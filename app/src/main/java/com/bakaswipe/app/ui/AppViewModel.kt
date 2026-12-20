@@ -8,26 +8,33 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.bakaswipe.app.BuildConfig
 import com.bakaswipe.app.data.Anime
-import com.bakaswipe.app.data.DeckMode
+import com.bakaswipe.app.data.AuthExpiredException
+import com.bakaswipe.app.data.Deck
+import com.bakaswipe.app.data.DeckQuery
 import com.bakaswipe.app.data.Filters
 import com.bakaswipe.app.data.ListEntry
 import com.bakaswipe.app.data.MalApi
 import com.bakaswipe.app.data.MalException
 import com.bakaswipe.app.data.MalStatus
 import com.bakaswipe.app.data.Prefs
+import com.bakaswipe.app.data.SkippedStore
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import java.io.IOException
 import kotlin.random.Random
 
 class AppViewModel(app: Application) : AndroidViewModel(app) {
     val prefs = Prefs(app)
-    private val api = MalApi(prefs)
+    private val api = MalApi(prefs, clientId = { prefs.clientId.ifBlank { BuildConfig.MAL_CLIENT_ID } })
+    private val skippedStore = SkippedStore.get(app)
 
     var loggedIn by mutableStateOf(prefs.accessToken.isNotBlank()); private set
     var userName by mutableStateOf<String?>(null); private set
@@ -44,15 +51,43 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     // --- Listes ---
     var library by mutableStateOf<List<ListEntry>?>(null); private set
     var libraryLoading by mutableStateOf(false); private set
-    var skipped by mutableStateOf(prefs.loadSkipped()); private set
+    var skipped by mutableStateOf<List<Anime>>(emptyList()); private set
+    private var skippedIds: Set<Int> = emptySet()
+    private val skippedLoaded = CompletableDeferred<Unit>()
 
     private val listedIds = mutableSetOf<Int>()
     private val seenIds = mutableSetOf<Int>()
+    /** Fin de classement connue par type de classement (offset max utile). */
+    private val rankingCaps = mutableMapOf<String, Int>()
     private var fillJob: Job? = null
     private val writeLock = Mutex()
 
     init {
+        viewModelScope.launch {
+            val legacy = prefs.legacySkipped()
+            val loaded = withContext(Dispatchers.IO) { skippedStore.load(legacy) }
+            if (legacy != null) prefs.dropLegacySkipped()
+            setSkipped(loaded, persist = false)
+            skippedLoaded.complete(Unit)
+        }
         if (loggedIn) bootstrap()
+    }
+
+    // ================= Erreurs =================
+
+    /**
+     * Message lisible pour l'erreur, ou null si elle a été traitée (session expirée => déconnexion).
+     * Les erreurs réseau ne déconnectent jamais.
+     */
+    private fun describe(e: Exception): String? = when (e) {
+        is AuthExpiredException -> {
+            logout()
+            authError = e.message
+            null
+        }
+        is MalException -> e.message
+        is IOException -> "Pas de connexion à MAL (${e.javaClass.simpleName}), réessaie"
+        else -> e.message ?: "Erreur inattendue"
     }
 
     // ================= Auth =================
@@ -76,14 +111,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val state = uri.getQueryParameter("state")
         viewModelScope.launch {
             try {
-                withContext(Dispatchers.IO) { api.exchangeCode(code, state) }
+                api.exchangeCode(code, state)
                 authError = null
                 loggedIn = true
                 bootstrap()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                authError = e.message
+                authError = if (e is IOException) "Pas de connexion à MAL, réessaie" else e.message
             }
         }
     }
@@ -100,23 +135,23 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     private fun bootstrap() {
         viewModelScope.launch {
+            deckError = null
             try {
-                val (name, ids) = withContext(Dispatchers.IO) {
-                    api.me() to api.myList(full = false).map { it.anime.id }
-                }
-                userName = name
+                userName = api.me()
+                val ids = api.myList(full = false).map { it.anime.id }
                 listedIds.clear(); listedIds += ids
                 refill()
             } catch (e: CancellationException) {
                 throw e
-            } catch (e: MalException) {
-                if (e.code == 401) {
-                    logout(); authError = "Session expirée, reconnecte-toi"
-                } else deckError = e.message
             } catch (e: Exception) {
-                deckError = e.message ?: "Erreur réseau"
+                deckError = describe(e)
             }
         }
+    }
+
+    /** Bouton "Réessayer" : refait le bootstrap si on n'a jamais réussi à charger la liste. */
+    fun retry() {
+        if (userName == null) bootstrap() else refill(force = true)
     }
 
     // ================= Deck =================
@@ -128,16 +163,14 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             deckLoading = true
             deckError = null
             try {
+                skippedLoaded.await()
                 var attempts = 0
                 while (deck.size < 12 && attempts < 10) {
                     attempts++
                     val f = filters
-                    val batch = withContext(Dispatchers.IO) { fetchBatch(f) }
-                    val skippedIds = skipped.map { it.id }.toSet()
-                    val fresh = batch.filter { a ->
-                        a.id !in listedIds && a.id !in seenIds && a.id !in skippedIds &&
-                            a.typeKey() in f.mediaTypes &&
-                            (!f.yearFilter || (a.year != null && a.year in f.yearMin..f.yearMax))
+                    val batch = fetchBatch(f)
+                    val fresh = Deck.fresh(batch, f) { id ->
+                        id in listedIds || id in seenIds || id in skippedIds || deck.any { it.id == id }
                     }.shuffled().take(5)
                     fresh.forEach { seenIds += it.id }
                     deck.addAll(fresh)
@@ -146,33 +179,26 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                deckError = e.message ?: "Erreur réseau"
+                deckError = describe(e)
+            } finally {
+                deckLoading = false
             }
-            deckLoading = false
         }
     }
 
-    /** Tirage semi-aléatoire selon le mode + filtre d'années. */
-    private fun fetchBatch(f: Filters): List<Anime> = if (f.yearFilter) {
-        val year = Random.nextInt(f.yearMin, f.yearMax + 1)
-        val season = listOf("winter", "spring", "summer", "fall").random()
-        val limit = when (f.mode) {
-            DeckMode.POPULAR -> 25
-            DeckMode.MIX -> 80
-            DeckMode.RANDOM -> 400
+    /** Tirage semi-aléatoire selon le mode, les formats et le filtre d'années (cf. [Deck.plan]). */
+    private suspend fun fetchBatch(f: Filters): List<Anime> = when (val q = Deck.plan(f, Random, rankingCaps)) {
+        is DeckQuery.Season -> api.season(q.year, q.season, q.limit, f.nsfw)
+        is DeckQuery.Ranking -> api.ranking(q.type, q.limit, q.offset, f.nsfw).also { page ->
+            Deck.capAfter(q, page.size)?.let { cap ->
+                rankingCaps[q.type] = minOf(rankingCaps[q.type] ?: Int.MAX_VALUE, cap)
+            }
         }
-        api.season(year, season, limit, f.nsfw)
-    } else {
-        val depth = when (f.mode) {
-            DeckMode.POPULAR -> 500
-            DeckMode.MIX -> 3000
-            DeckMode.RANDOM -> 14000
-        }
-        val offset = Random.nextInt(0, depth / 50) * 50
-        api.ranking("bypopularity", 50, offset, f.nsfw)
     }
 
     fun updateFilters(f: Filters) {
+        // Les caps dépendent du NSFW (moins d'entrées sans)
+        if (f.nsfw != filters.nsfw) rankingCaps.clear()
         filters = f
         prefs.saveFilters(f)
         fillJob?.cancel()
@@ -191,28 +217,27 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun markSkipped(a: Anime) {
         deck.remove(a)
-        skipped = listOf(a) + skipped.filterNot { it.id == a.id }
-        prefs.saveSkipped(skipped)
+        addSkipped(a)
         lastAction = a to null
         refill()
     }
 
-    private fun swipeWrite(a: Anime, s: MalStatus, block: () -> Unit) {
+    private fun swipeWrite(a: Anime, s: MalStatus, block: suspend () -> Unit) {
         deck.remove(a)
         listedIds += a.id
         lastAction = a to s
         refill()
         viewModelScope.launch {
             try {
-                writeLock.withLock { withContext(Dispatchers.IO) { block() } }
+                writeLock.withLock { block() }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                toast = "Échec MAL : ${e.message}"
                 listedIds -= a.id
                 if (lastAction?.first?.id == a.id) lastAction = null
                 // Déjà remis dans le deck si le swipe a été annulé entre-temps
                 if (deck.none { it.id == a.id }) deck.add(0, a)
+                describe(e)?.let { toast = "Échec MAL : $it" }
             }
         }
     }
@@ -221,17 +246,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         val (a, s) = lastAction ?: return
         lastAction = null
         if (s == null) {
-            skipped = skipped.filterNot { it.id == a.id }
-            prefs.saveSkipped(skipped)
+            removeSkipped(a.id)
         } else {
             listedIds -= a.id
             viewModelScope.launch {
                 try {
-                    writeLock.withLock { withContext(Dispatchers.IO) { api.deleteStatus(a.id) } }
+                    writeLock.withLock { api.deleteStatus(a.id) }
                 } catch (e: CancellationException) {
                     throw e
                 } catch (e: Exception) {
-                    toast = "Annulation échouée : ${e.message}"
+                    describe(e)?.let { toast = "Annulation échouée : $it" }
                 }
             }
         }
@@ -245,15 +269,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             libraryLoading = true
             try {
-                val lib = withContext(Dispatchers.IO) { api.myList(full = true) }
+                val lib = api.myList(full = true)
                 library = lib
                 listedIds.clear(); listedIds += lib.map { it.anime.id }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
-                toast = "Impossible de charger ta liste : ${e.message}"
+                describe(e)?.let { toast = "Impossible de charger ta liste : $it" }
+            } finally {
+                libraryLoading = false
             }
-            libraryLoading = false
         }
     }
 
@@ -271,19 +296,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         viewModelScope.launch {
             try {
                 writeLock.withLock {
-                    withContext(Dispatchers.IO) {
-                        if (status == null) api.deleteStatus(a.id)
-                        else api.updateStatus(
-                            a.id, status, score,
-                            if (status == MalStatus.COMPLETED && a.episodes > 0) a.episodes else null,
-                        )
-                    }
+                    if (status == null) api.deleteStatus(a.id)
+                    else api.updateStatus(
+                        a.id, status, score,
+                        if (status == MalStatus.COMPLETED && a.episodes > 0) a.episodes else null,
+                    )
                 }
                 if (status == null) {
                     // Retiré de MAL => passe en "Pas vu" pour ne pas revenir dans le deck
                     listedIds -= a.id
-                    skipped = listOf(a) + skipped.filterNot { it.id == a.id }
-                    prefs.saveSkipped(skipped)
+                    addSkipped(a)
                 } else {
                     listedIds += a.id
                     // Retiré des "Pas vu" seulement une fois l'écriture MAL réussie
@@ -293,18 +315,24 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
             } catch (ex: CancellationException) {
                 throw ex
             } catch (ex: Exception) {
-                toast = "Échec : ${ex.message}"
+                describe(ex)?.let { toast = "Échec : $it" }
             }
         }
     }
 
-    private fun removeSkipped(id: Int) {
-        skipped = skipped.filterNot { it.id == id }
-        prefs.saveSkipped(skipped)
+    // ================= "Pas vu" (local) =================
+
+    private fun setSkipped(list: List<Anime>, persist: Boolean = true) {
+        skipped = list
+        skippedIds = list.mapTo(HashSet(list.size)) { it.id }
+        if (persist) skippedStore.save(list)
     }
 
-    fun clearSkipped() {
-        skipped = emptyList()
-        prefs.saveSkipped(skipped)
+    private fun addSkipped(a: Anime) = setSkipped(listOf(a) + skipped.filterNot { it.id == a.id })
+
+    private fun removeSkipped(id: Int) {
+        if (id in skippedIds) setSkipped(skipped.filterNot { it.id == id })
     }
+
+    fun clearSkipped() = setSkipped(emptyList())
 }

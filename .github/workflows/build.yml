@@ -25,7 +25,7 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Version et tag de release
         id: meta
@@ -52,11 +52,17 @@ jobs:
           fi
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
-          java-version: 17
-      - uses: gradle/actions/setup-gradle@v4
+          java-version: 25
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          # Cache open source (MIT) ; le défaut "enhanced" est propriétaire
+          cache-provider: basic
+
+      - name: Tests unitaires
+        run: ./gradlew testDebugUnitTest
 
       - name: Keystore
         env:
@@ -86,7 +92,7 @@ jobs:
           cp app/build/outputs/apk/release/app-release.apk "dist/BakaSwipe-v${{ steps.meta.outputs.version }}.apk"
           rm -f "$RUNNER_TEMP/release.jks"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: BakaSwipe-apk
           path: dist/*.apk

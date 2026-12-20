@@ -27,8 +27,9 @@ Aussi possible : pousser un tag `vX.Y.Z`, ou lancer le workflow à la main avec 
 Secrets du repo : `SIGNING_KEYSTORE_B64` (keystore en base64), `SIGNING_STORE_PASSWORD` (mot de passe du keystore
 et de la clé), `SIGNING_KEY_ALIAS` (alias de la clé), et optionnellement `MAL_CLIENT_ID`.
 
-**En local** (JDK 17 + Android SDK) :
+**En local** (JDK 25 + Android SDK, plateforme 37.2) :
 ```sh
+./gradlew testDebugUnitTest          # tests unitaires
 ./gradlew assembleRelease            # -> app/build/outputs/apk/release/app-release.apk
 adb install app/build/outputs/apk/release/app-release.apk
 ```

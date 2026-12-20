@@ -1,5 +1,28 @@
 # Changelog
 
+## v1.1.0
+
+Grosse mise à jour technique : tout passe en dernière version stable, et la partie réseau est plus robuste.
+
+### Corrections
+- **Déconnexion intempestive** : une coupure réseau (ou MAL en panne) pendant le renouvellement du token ne déconnecte plus. Seul un refus explicite du token par MAL demande de se reconnecter.
+- **« Réessayer » après un échec au démarrage** : recharge d'abord ta liste MAL. Avant, le deck pouvait proposer des animes déjà dans ta liste.
+- **Saccades au swipe gauche** : la liste « Pas vu » est maintenant écrite en arrière-plan, dans un fichier dédié et sans les synopsis (beaucoup plus léger). Migration automatique depuis l'ancien stockage.
+- **Chargement des listes** : le parsing JSON ne se fait plus sur le thread de l'interface.
+
+### Améliorations
+- **Réessais automatiques** : en cas d'erreur réseau, de limite de requêtes (429) ou d'erreur serveur MAL (5xx), jusqu'à 3 tentatives avec attente progressive.
+- **Filtre de formats** : si tu ne coches que des formats qui ont leur propre classement MAL (TV, film, OVA, spécial, mais pas tous), le deck pioche directement dans ces classements (triés par note) au lieu de jeter la plupart des résultats. Fini les « Aucun anime trouvé » en mode films uniquement.
+- **APK beaucoup plus léger** (~2 Mo) grâce à R8.
+- Requêtes réseau annulables : changer de filtres coupe immédiatement le chargement en cours.
+
+### Technique
+- Gradle 9.9.4, AGP 9.5.3 (Kotlin intégré), Kotlin 2.5.0, JDK 25, compileSdk 37.2 / targetSdk 37 (Android 17).
+- Compose BOM 2026.12.00, OkHttp 5.5.1 (+ coroutines), Coil 3.7.0, coroutines 1.11.0, AndroidX à jour.
+- Catalogue de versions (`gradle/libs.versions.toml`), configuration cache Gradle.
+- Tests unitaires (API MAL contre un faux serveur, tirage du deck, stockage local), lancés par la CI.
+- CI : actions GitHub à jour (Node 24), JDK 25.
+
 ## v1.0.3
 
 ### Corrections

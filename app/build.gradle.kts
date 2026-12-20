@@ -69,6 +69,7 @@ dependencies {
     implementation(libs.coil.compose)
     implementation(libs.coil.network.okhttp)
     implementation(libs.okhttp)
+    implementation(libs.okhttp.coroutines)
 
     testImplementation(libs.junit)
     testImplementation(libs.json)

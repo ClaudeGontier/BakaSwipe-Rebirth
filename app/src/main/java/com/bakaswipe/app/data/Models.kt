@@ -28,7 +28,7 @@ data class Anime(
     }
 
     /** Sérialisé au même format qu'un "node" MAL, pour réutiliser fromNode(). */
-    fun toJson(): JSONObject = JSONObject().apply {
+    fun toJson(withSynopsis: Boolean = true): JSONObject = JSONObject().apply {
         put("id", id)
         put("title", title)
         titleEn?.let { put("alternative_titles", JSONObject().put("en", it)) }
@@ -38,7 +38,7 @@ data class Anime(
         put("num_episodes", episodes)
         mediaType?.let { put("media_type", it) }
         put("genres", JSONArray(genres.map { JSONObject().put("name", it) }))
-        synopsis?.let { put("synopsis", it) }
+        if (withSynopsis) synopsis?.let { put("synopsis", it) }
         put("studios", JSONArray(studios.map { JSONObject().put("name", it) }))
     }
 
